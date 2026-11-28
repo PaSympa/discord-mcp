@@ -36,15 +36,15 @@
 
 ## What you can ask
 
-| You want to                  | Ask your assistant                                                                 |
-| ---------------------------- | ---------------------------------------------------------------------------------- |
-| Catch up on a busy channel   | "Summarize what's going on in #support and post a recap in #mod-log."              |
-| Turn feedback into a tracker | "Open a bug-tracker forum and file the two open bugs from the recap."              |
-| Stop a spam raid safely      | "A spam raid just hit #general. Preview the cleanup, then remove it."              |
-| Run community events         | "Schedule a community call next Friday at 8 PM and announce it in #announcements." |
-| Audit permissions            | "Show me every permission overwrite in the server."                                |
-| Welcome people               | "Create an invite to #welcome that expires in 24 hours."                           |
-| Automate notifications       | "Create a webhook on #deploys and post the release notes as an embed."             |
+| You want to                  | Ask your assistant                                                                                |
+| ---------------------------- | ------------------------------------------------------------------------------------------------- |
+| Catch up on a busy channel   | "Summarize what's going on in #support and post a recap in #mod-log."                             |
+| Turn feedback into a tracker | "Open a bug-tracker forum and file the two open bugs from the recap."                             |
+| Stop a spam raid safely      | "A spam raid just hit #general. Preview the cleanup, then remove it."                             |
+| Run community events         | "Schedule a community call next Friday at 8 PM Paris time in the voice channel, and announce it." |
+| Audit permissions            | "Show me every permission overwrite in the server."                                               |
+| Welcome people               | "Create an invite to #welcome that expires in 24 hours."                                          |
+| Automate notifications       | "Create a webhook on #deploys and post the release notes as an embed."                            |
 
 ## Quick start
 

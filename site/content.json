@@ -98,8 +98,8 @@
       "recorded": true,
       "tools": [
         "discord_create_scheduled_event",
-        "discord_get_scheduled_event",
-        "discord_send_embed"
+        "discord_send_embed",
+        "discord_get_scheduled_event"
       ]
     },
     "Audit permissions": {

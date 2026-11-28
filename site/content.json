@@ -96,7 +96,11 @@
     },
     "Run community events": {
       "recorded": true,
-      "tools": ["discord_create_scheduled_event", "discord_send_embed"]
+      "tools": [
+        "discord_create_scheduled_event",
+        "discord_get_scheduled_event",
+        "discord_send_embed"
+      ]
     },
     "Audit permissions": {
       "recorded": false,

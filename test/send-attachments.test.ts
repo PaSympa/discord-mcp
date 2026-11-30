@@ -356,7 +356,7 @@ test("a bad attachment is refused at parse time, before any Discord call", async
   assert.equal(calls(), 0);
 });
 
-test("files over 1 MiB in total are refused on every tool, before any Discord call", async () => {
+test("files over the base64 cap are refused on every tool, before any Discord call", async () => {
   const { calls, payloads } = stubDiscord();
   const atCap = `${"A".repeat(MAX_BASE64_LENGTH - 2)}==`;
   const half = "A".repeat((MAX_BASE64_LENGTH / 2 + 4) & ~3);
@@ -365,7 +365,11 @@ test("files over 1 MiB in total are refused on every tool, before any Discord ca
       run(tool, {
         attachments: [{ data: "A".repeat(MAX_BASE64_LENGTH + 4), filename: "big.bin" }],
       }),
-      (err: unknown) => err instanceof ZodError && /at most 1 MiB of file data/.test(err.message),
+      (err: unknown) =>
+        err instanceof ZodError &&
+        err.message.includes(
+          `Must be at most ${MAX_BASE64_LENGTH} base64 characters, just under 1 MiB.`,
+        ),
       tool,
     );
     await assert.rejects(
@@ -376,7 +380,8 @@ test("files over 1 MiB in total are refused on every tool, before any Discord ca
         ],
       }),
       (err: unknown) =>
-        err instanceof ZodError && /The files must total at most 1 MiB of data/.test(err.message),
+        err instanceof ZodError &&
+        err.message.includes(`The files must total at most ${MAX_BASE64_LENGTH} base64 characters`),
       tool,
     );
   }
@@ -387,10 +392,11 @@ test("files over 1 MiB in total are refused on every tool, before any Discord ca
   assert.ok((payloads[0].files?.[0].attachment as Buffer).length <= MAX_ATTACHMENT_BYTES);
 });
 
-test("the base64 cap decodes to at most 1 MiB, padded or not, and fits a file of 1 MiB less a byte", () => {
+test("the base64 cap decodes to under 1 MiB, padded or not: 1 MiB less a byte fits, 1 MiB does not", () => {
   assert.ok(Buffer.from("A".repeat(MAX_BASE64_LENGTH), "base64").length <= MAX_ATTACHMENT_BYTES);
   assert.ok(Buffer.from("A".repeat(MAX_BASE64_LENGTH + 4), "base64").length > MAX_ATTACHMENT_BYTES);
   assert.equal(Buffer.alloc(MAX_ATTACHMENT_BYTES - 1).toString("base64").length, MAX_BASE64_LENGTH);
+  assert.ok(Buffer.alloc(MAX_ATTACHMENT_BYTES).toString("base64").length > MAX_BASE64_LENGTH);
 });
 
 test("ten small files go through in one message", async () => {

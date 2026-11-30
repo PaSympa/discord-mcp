@@ -18,9 +18,14 @@ const attachmentInput = z.strictObject({
   data: z
     .string()
     .min(1)
-    .max(MAX_BASE64_LENGTH, "Must be at most 1 MiB of file data.")
+    .max(
+      MAX_BASE64_LENGTH,
+      `Must be at most ${MAX_BASE64_LENGTH} base64 characters, just under 1 MiB.`,
+    )
     .regex(BASE64, "Must be padded base64.")
-    .describe(`File content, base64-encoded (max ${MAX_BASE64_LENGTH} characters, 1 MiB).`),
+    .describe(
+      `File content, base64-encoded (max ${MAX_BASE64_LENGTH} characters, just under 1 MiB).`,
+    ),
   filename: textUpTo(255)
     .min(1)
     .regex(/^[^\\/]+$/, "A file name has no directory.")
@@ -44,11 +49,11 @@ export const attachmentsShape = {
     .max(10, "Discord allows a maximum of 10 attachments per message.")
     .refine(
       (files) => files.reduce((sum, file) => sum + file.data.length, 0) <= MAX_BASE64_LENGTH,
-      "The files must total at most 1 MiB of data.",
+      `The files must total at most ${MAX_BASE64_LENGTH} base64 characters, just under 1 MiB.`,
     )
     .optional()
     .describe(
-      "Files to attach, up to 10, each as base64 data and a file name. All files together hold at most 1 MiB. Needs the Attach Files permission, except through a webhook.",
+      `Files to attach, up to 10, each as base64 data and a file name. All files together: at most ${MAX_BASE64_LENGTH} base64 characters, just under 1 MiB. Needs the Attach Files permission, except through a webhook.`,
     ),
 } as const;
 

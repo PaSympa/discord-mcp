@@ -276,6 +276,19 @@ export function assertCanEmbed(channel: GuildTextBasedChannel): void {
 }
 
 /**
+ * Refuses a send with files where the bot lacks Attach Files, before the upload: Discord
+ * would answer 50013 Missing Permissions without naming it. Unresolvable permissions let
+ * the call through.
+ */
+export function assertCanAttach(channel: GuildChannel | ThreadChannel): void {
+  const permissions = botPermissions(channel);
+  if (permissions && !permissions.has(PermissionFlagsBits.AttachFiles))
+    throw new Error(
+      `The bot lacks the Attach Files permission in #${channel.name} (${channel.id}). Discord refuses a message with files without it (50013 Missing Permissions). The call stopped before reaching Discord. Grant the bot Attach Files in this channel, or in the parent channel of a thread, then retry.`,
+    );
+}
+
+/**
  * Without Read Message History, Discord answers a message or pin read with an empty
  * list instead of an error. Readers call this on an empty result only, so a channel
  * that is really empty still reads as empty. Unresolvable permissions let it through.

@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `discord_send_message`, `discord_reply_message`, `discord_send_embed`, `discord_send_multiple_embeds`, `discord_create_forum_post`, `discord_reply_to_forum` and `discord_send_webhook_message` take an optional `attachments`: up to 10 files, each as base64 `data` and a `filename`, with an optional alt-text `description` and a `spoiler` flag. `spoiler: true` adds Discord's `SPOILER_` name prefix and `false` removes it. The files of one call hold at most 1 MiB together, checked on the base64 length before anything is decoded or sent: discord.js aborts a request after 15 seconds and retries it, upload included. `content` is optional on the send, reply and forum tools when files are attached, and a call with no content, embed or file is refused before it reaches Discord. Without the Attach Files permission, the six tools that send as the bot stop before the upload with an error that names it. A webhook does not need it. The confirmation says how many files were attached. The README invite link adds Attach Files. Contributed by [@cryhot](https://github.com/cryhot) in [#145](https://github.com/PaSympa/discord-mcp/pull/145)
+
 ## [2.6.2] - 2026-11-28
 
 ### Changed

@@ -6,7 +6,14 @@ import {
   type GuildForumTagEmoji,
 } from "discord.js";
 import { z } from "zod";
-import { discord, fetchChannelChecked, getThreadChannel, assertCanReadHistory } from "../client.js";
+import { attachmentsShape, filesNote, hasMessageBody, toFiles } from "../attachments.js";
+import {
+  discord,
+  fetchChannelChecked,
+  getThreadChannel,
+  assertCanAttach,
+  assertCanReadHistory,
+} from "../client.js";
 import { MAX_FETCH_LIMIT, MIN_ARCHIVED_THREAD_LIMIT } from "../constants.js";
 import { embedSummary, embedField } from "../embeds.js";
 import {
@@ -169,29 +176,38 @@ const tools = [
       idempotentHint: false,
       openWorldHint: true,
     },
-    schema: z.object({
-      forum_channel_id: snowflake.describe("ID (snowflake) of the forum channel to post in."),
-      title: textUpTo(100).describe(
-        "Title of the post, used as the thread name (max 100 characters).",
-      ),
-      content: messageText.describe("Body of the post's starter message (max 2000 characters)."),
-      applied_tags: z
-        .array(z.string())
-        .optional()
-        .describe("Optional tag IDs to apply. Get valid IDs from discord_get_forum_tags."),
-    }),
-    handle: async ({ forum_channel_id, title, content, applied_tags }) => {
+    schema: z
+      .object({
+        forum_channel_id: snowflake.describe("ID (snowflake) of the forum channel to post in."),
+        title: textUpTo(100).describe(
+          "Title of the post, used as the thread name (max 100 characters).",
+        ),
+        content: messageText
+          .optional()
+          .describe(
+            "Body of the post's starter message (max 2000 characters). Optional with attachments.",
+          ),
+        applied_tags: z
+          .array(z.string())
+          .optional()
+          .describe("Optional tag IDs to apply. Get valid IDs from discord_get_forum_tags."),
+        ...attachmentsShape,
+      })
+      .refine(hasMessageBody, "At least one of content or attachments is required."),
+    handle: async ({ forum_channel_id, title, content, applied_tags, attachments }) => {
       const forum = await getForumChannel(forum_channel_id);
+      if (attachments) assertCanAttach(forum);
+      const files = toFiles(attachments);
       const thread = await forum.threads.create({
         name: title,
-        message: { content },
+        message: { content: content || undefined, files },
         appliedTags: applied_tags ?? [],
       });
       return {
         content: [
           {
             type: "text",
-            text: `✅ Forum post "${thread.name}" created (id: ${thread.id}) in #${forum.name}.`,
+            text: `✅ Forum post "${thread.name}" created (id: ${thread.id}) in #${forum.name}.${filesNote(files)}`,
           },
         ],
       };
@@ -307,16 +323,28 @@ const tools = [
       idempotentHint: false,
       openWorldHint: true,
     },
-    schema: z.object({
-      thread_id: snowflake.describe("ID (snowflake) of the forum post (thread) to reply in."),
-      content: messageText.describe("Plain-text body of the reply (max 2000 characters)."),
-    }),
-    handle: async ({ thread_id, content }) => {
+    schema: z
+      .object({
+        thread_id: snowflake.describe("ID (snowflake) of the forum post (thread) to reply in."),
+        content: messageText
+          .optional()
+          .describe(
+            "Plain-text body of the reply (max 2000 characters). Optional with attachments.",
+          ),
+        ...attachmentsShape,
+      })
+      .refine(hasMessageBody, "At least one of content or attachments is required."),
+    handle: async ({ thread_id, content, attachments }) => {
       const thread = await getThreadChannel(thread_id);
-      const sent = await thread.send(content);
+      if (attachments) assertCanAttach(thread);
+      const files = toFiles(attachments);
+      const sent = await thread.send({ content: content || undefined, files });
       return {
         content: [
-          { type: "text", text: `✅ Reply sent (id: ${sent.id}) in thread "${thread.name}".` },
+          {
+            type: "text",
+            text: `✅ Reply sent (id: ${sent.id}) in thread "${thread.name}".${filesNote(files)}`,
+          },
         ],
       };
     },

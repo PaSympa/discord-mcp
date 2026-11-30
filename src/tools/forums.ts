@@ -1,18 +1,30 @@
 import {
   ChannelType,
   ForumChannel,
+  MessagePayload,
+  Routes,
   ThreadChannel,
+  type APIThreadChannel,
   type GuildForumTag,
   type GuildForumTagEmoji,
+  type MessageTarget,
 } from "discord.js";
 import { z } from "zod";
-import { attachmentsShape, filesNote, hasMessageBody, toFiles } from "../attachments.js";
+import {
+  attachmentsShape,
+  filesNote,
+  hasMessageBody,
+  toFiles,
+  uploadOptions,
+  type AttachmentInput,
+} from "../attachments.js";
 import {
   discord,
   fetchChannelChecked,
   getThreadChannel,
   assertCanAttach,
   assertCanReadHistory,
+  restWithoutRetry,
 } from "../client.js";
 import { MAX_FETCH_LIMIT, MIN_ARCHIVED_THREAD_LIMIT } from "../constants.js";
 import { embedSummary, embedField } from "../embeds.js";
@@ -50,6 +62,32 @@ async function getForumChannel(channelId: string, { force = false } = {}): Promi
   if (!channel || channel.type !== ChannelType.GuildForum)
     throw new Error(`Channel ${channelId} is not a forum channel or doesn't exist.`);
   return channel as ForumChannel;
+}
+
+/**
+ * Creates a forum post with files as forum.threads.create would, through a REST client that
+ * never re-sends: Discord ignores the starter message's nonce, so a retry would post twice.
+ */
+async function createPostWithFiles(
+  forum: ForumChannel,
+  post: { name: string; content?: string; appliedTags: string[] },
+  attachments: readonly AttachmentInput[],
+): Promise<APIThreadChannel> {
+  const { body, files } = await MessagePayload.create(forum.threads as unknown as MessageTarget, {
+    content: post.content || undefined,
+    files: toFiles(attachments),
+  })
+    .resolveBody()
+    .resolveFiles();
+  return (await restWithoutRetry().post(Routes.threads(forum.id), {
+    body: {
+      name: post.name,
+      auto_archive_duration: forum.defaultAutoArchiveDuration ?? undefined,
+      applied_tags: post.appliedTags,
+      message: body,
+    },
+    files: files ?? undefined,
+  })) as APIThreadChannel;
 }
 
 const tagInput = z.strictObject({
@@ -197,17 +235,15 @@ const tools = [
     handle: async ({ forum_channel_id, title, content, applied_tags, attachments }) => {
       const forum = await getForumChannel(forum_channel_id);
       if (attachments) assertCanAttach(forum);
-      const files = toFiles(attachments);
-      const thread = await forum.threads.create({
-        name: title,
-        message: { content: content || undefined, files },
-        appliedTags: applied_tags ?? [],
-      });
+      const appliedTags = applied_tags ?? [];
+      const thread = attachments
+        ? await createPostWithFiles(forum, { name: title, content, appliedTags }, attachments)
+        : await forum.threads.create({ name: title, message: { content }, appliedTags });
       return {
         content: [
           {
             type: "text",
-            text: `✅ Forum post "${thread.name}" created (id: ${thread.id}) in #${forum.name}.${filesNote(files)}`,
+            text: `✅ Forum post "${thread.name}" created (id: ${thread.id}) in #${forum.name}.${filesNote(attachments)}`,
           },
         ],
       };
@@ -337,13 +373,13 @@ const tools = [
     handle: async ({ thread_id, content, attachments }) => {
       const thread = await getThreadChannel(thread_id);
       if (attachments) assertCanAttach(thread);
-      const files = toFiles(attachments);
-      const sent = await thread.send({ content: content || undefined, files });
+      const upload = uploadOptions(attachments);
+      const sent = await thread.send({ content: content || undefined, ...upload });
       return {
         content: [
           {
             type: "text",
-            text: `✅ Reply sent (id: ${sent.id}) in thread "${thread.name}".${filesNote(files)}`,
+            text: `✅ Reply sent (id: ${sent.id}) in thread "${thread.name}".${filesNote(upload?.files)}`,
           },
         ],
       };

@@ -2,8 +2,9 @@ import { test, mock, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { AttachmentBuilder, PermissionFlagsBits, WebhookClient } from "discord.js";
 import { ZodError } from "zod";
-import { discord } from "../src/client.js";
-import { MAX_BASE64_LENGTH, toFiles } from "../src/attachments.js";
+import { discord, restWithoutRetry } from "../src/client.js";
+import { MAX_ATTACHMENT_BYTES, MAX_BASE64_LENGTH, toFiles } from "../src/attachments.js";
+import { formatToolError } from "../src/errors.js";
 import messages from "../src/tools/messages.js";
 import forums from "../src/tools/forums.js";
 import webhooks from "../src/tools/webhooks.js";
@@ -148,9 +149,30 @@ const FILES = [
 ];
 const EMBED = { title: "title", description: "body" };
 
-type Payload = { content?: string; files?: AttachmentBuilder[]; embeds?: unknown[] };
+type Payload = {
+  content?: string;
+  files?: { name: string | null; description: string | null; attachment?: unknown }[];
+  embeds?: unknown[];
+  nonce?: string;
+  enforceNonce?: boolean;
+  retries?: number;
+  route?: string;
+  appliedTags?: string[];
+};
 
-/** Stubs every request the seven tools can make and records each payload handed to discord.js. */
+type ForumPost = {
+  body: {
+    name: string;
+    applied_tags: string[];
+    message: { content?: string; attachments?: { description?: string }[] };
+  };
+  files?: { name: string; data: Buffer }[];
+};
+
+/**
+ * Stubs every request the seven tools can make and records each payload: the send options
+ * handed to discord.js, or for a forum post with files, the REST request in the same shape.
+ */
 function stubDiscord() {
   const payloads: Payload[] = [];
   const record = async (payload: Payload) => {
@@ -187,7 +209,31 @@ function stubDiscord() {
       }) as never,
     );
   }
-  stubs.push(mock.method(WebhookClient.prototype, "send", record as never) as never);
+  const once = restWithoutRetry();
+  stubs.push(
+    mock.method(once, "post", async (route: string, { body, files }: ForumPost) => {
+      payloads.push({
+        route,
+        appliedTags: body.applied_tags,
+        content: body.message.content,
+        files: files?.map((f, i) => ({
+          name: f.name,
+          description: body.message.attachments?.[i]?.description ?? null,
+          attachment: f.data,
+        })),
+        retries: once.options.retries,
+      });
+      return { id: THREAD, name: body.name };
+    }) as never,
+  );
+  stubs.push(
+    mock.method(WebhookClient.prototype, "send", async function (
+      this: WebhookClient,
+      payload: Payload,
+    ) {
+      return record({ ...payload, retries: this.rest.options.retries });
+    } as never) as never,
+  );
   const calls = () => stubs.reduce((sum, stub) => sum + stub.mock.callCount(), 0);
   return { payloads, calls };
 }
@@ -283,6 +329,9 @@ test("a bad attachment is refused at parse time, before any Discord call", async
     [{ data: HELLO, filename: "dir/name.txt" }],
     [{ data: HELLO, filename: "dir\\name.txt" }],
     [{ data: HELLO, filename: "" }],
+    [{ data: HELLO, filename: "two\nlines.txt" }],
+    [{ data: HELLO, filename: "tab\t.txt" }],
+    [{ data: HELLO, filename: "next\u0085line.txt" }],
     [{ data: "", filename: "empty.txt" }],
     [{ data: "not base64!", filename: "bad.txt" }],
     [{ data: HELLO.replace("=", ""), filename: "unpadded.txt" }],
@@ -335,7 +384,68 @@ test("files over 1 MiB in total are refused on every tool, before any Discord ca
 
   await run("discord_send_message", { attachments: [{ data: atCap, filename: "big.bin" }] });
   assert.equal(payloads[0].files?.[0].name, "big.bin");
-  assert.equal((payloads[0].files?.[0].attachment as Buffer).length, 1024 * 1024);
+  assert.ok((payloads[0].files?.[0].attachment as Buffer).length <= MAX_ATTACHMENT_BYTES);
+});
+
+test("the base64 cap decodes to at most 1 MiB, padded or not, and fits a file of 1 MiB less a byte", () => {
+  assert.ok(Buffer.from("A".repeat(MAX_BASE64_LENGTH), "base64").length <= MAX_ATTACHMENT_BYTES);
+  assert.ok(Buffer.from("A".repeat(MAX_BASE64_LENGTH + 4), "base64").length > MAX_ATTACHMENT_BYTES);
+  assert.equal(Buffer.alloc(MAX_ATTACHMENT_BYTES - 1).toString("base64").length, MAX_BASE64_LENGTH);
+});
+
+test("ten small files go through in one message", async () => {
+  const { payloads } = stubDiscord();
+  const attachments = Array.from({ length: 10 }, (_, i) => ({ data: HELLO, filename: `${i}.txt` }));
+  const result = await run("discord_send_message", { attachments });
+  assert.equal(payloads[0].files?.length, 10);
+  assert.match(textOf(result), / 10 files attached\.$/);
+});
+
+test("a send with files carries a nonce Discord enforces, and one without files does not", async () => {
+  const { payloads } = stubDiscord();
+  const nonceTools = [
+    "discord_send_message",
+    "discord_reply_message",
+    "discord_send_embed",
+    "discord_send_multiple_embeds",
+    "discord_reply_to_forum",
+  ];
+  for (const tool of nonceTools) await run(tool, { attachments: FILES });
+  const nonces = payloads.map((p) => p.nonce);
+  assert.ok(
+    nonces.every((n) => /^\d{17,20}$/.test(n ?? "")),
+    JSON.stringify(nonces),
+  );
+  assert.equal(new Set(nonces).size, nonceTools.length, "one nonce per call");
+  assert.ok(payloads.every((p) => p.enforceNonce === true));
+
+  payloads.length = 0;
+  for (const tool of nonceTools) await run(tool);
+  assert.ok(payloads.every((p) => !("nonce" in p) && !("enforceNonce" in p)));
+});
+
+test("a forum post or webhook message with files is never sent twice", async () => {
+  const { payloads } = stubDiscord();
+  const TAG = "300000000000000011";
+  await run("discord_create_forum_post", { attachments: FILES, applied_tags: [TAG] });
+  await run("discord_send_webhook_message", { attachments: FILES });
+  assert.deepEqual(
+    payloads.map((p) => p.retries),
+    [0, 0],
+  );
+  assert.equal(payloads[0].route, `/channels/${FORUM}/threads`);
+  assert.deepEqual(payloads[0].appliedTags, [TAG]);
+
+  payloads.length = 0;
+  await run("discord_send_webhook_message");
+  assert.equal(payloads[0].retries, 3, "a webhook message without files keeps the default retries");
+});
+
+test("a request that timed out says the message may have been posted", () => {
+  const message = formatToolError(new DOMException("This operation was aborted", "AbortError"));
+  assert.match(message, /timed out/);
+  assert.match(message, /may or may not have taken effect/);
+  assert.match(message, /Check the channel before retrying/);
 });
 
 test("a call with no content, embed or file is refused before any Discord call", async () => {
@@ -388,12 +498,13 @@ test("a message can be files only, with no content", async () => {
 });
 
 for (const tool of Object.keys(TOOLS)) {
-  test(`${tool} hands the files to discord.js and says how many it attached`, async () => {
+  test(`${tool} sends the files and says how many it attached`, async () => {
     const { payloads } = stubDiscord();
     const result = await run(tool, { attachments: FILES });
     assert.equal(payloads.length, 1);
     const files = payloads[0].files!;
-    assert.ok(files.every((f) => f instanceof AttachmentBuilder));
+    if (tool !== "discord_create_forum_post")
+      assert.ok(files.every((f) => f instanceof AttachmentBuilder));
     assert.deepEqual(
       files.map((f) => [f.name, f.description]),
       [

@@ -1,16 +1,15 @@
-import { AttachmentBuilder } from "discord.js";
+import { AttachmentBuilder, SnowflakeUtil } from "discord.js";
 import { z } from "zod";
 import { plural, textUpTo } from "./tools/define.js";
 
 /**
- * File data one call may upload, all files together. discord.js aborts a request after
- * 15 s and retries it 3 times, upload included: a 10 MiB file took 55 to 70 s on a
- * measured link, so 1 MiB keeps one attempt well inside the timeout.
+ * File data one call may upload, all files together: one upload has to finish inside the
+ * 15 s REST timeout set in client.ts.
  */
 export const MAX_ATTACHMENT_BYTES = 1024 * 1024;
 
-/** Base64 characters that encode {@link MAX_ATTACHMENT_BYTES}. */
-export const MAX_BASE64_LENGTH = Math.ceil(MAX_ATTACHMENT_BYTES / 3) * 4;
+/** The longest base64 that decodes to at most {@link MAX_ATTACHMENT_BYTES}, padded or not. */
+export const MAX_BASE64_LENGTH = Math.floor(MAX_ATTACHMENT_BYTES / 3) * 4;
 
 /** Padded base64, without line breaks: the form `Buffer.from(data, "base64")` decodes exactly. */
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
@@ -25,6 +24,7 @@ const attachmentInput = z.strictObject({
   filename: textUpTo(255)
     .min(1)
     .regex(/^[^\\/]+$/, "A file name has no directory.")
+    .refine((name) => !/\p{Cc}/u.test(name), "A file name has no control character.")
     .describe("File name with its extension, such as report.pdf (max 255 characters)."),
   description: textUpTo(1024).optional().describe("Alt text (max 1024 characters)."),
   spoiler: z
@@ -73,6 +73,16 @@ export function toFiles(
     if (spoiler !== undefined) file.setSpoiler(spoiler);
     return file;
   });
+}
+
+/**
+ * The send options for validated attachments, or nothing without them. discord.js re-sends a
+ * request that timed out, upload included; with a nonce it enforces, Discord answers the
+ * repeat with the message already posted instead of posting it again.
+ */
+export function uploadOptions(attachments: readonly AttachmentInput[] | undefined) {
+  const files = toFiles(attachments);
+  return files && { files, nonce: SnowflakeUtil.generate().toString(), enforceNonce: true };
 }
 
 /** The end of a confirmation naming how many files went with the message, or nothing. */

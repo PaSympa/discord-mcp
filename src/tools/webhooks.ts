@@ -113,14 +113,18 @@ const tools = [
           );
         assertAllowedGuild(guildOfWebhook);
       }
-      const client = new WebhookClient({ id: webhook_id, token: webhook_token });
+      const files = toFiles(attachments);
+      // @discordjs/rest re-sends a request that timed out, upload included.
+      const client = new WebhookClient(
+        { id: webhook_id, token: webhook_token },
+        files ? { rest: { retries: 0 } } : undefined,
+      );
       try {
         const sendOptions: Record<string, unknown> = {};
         if (content) sendOptions.content = content;
         if (username) sendOptions.username = username;
         if (avatar_url) sendOptions.avatarURL = avatar_url;
         if (embeds) sendOptions.embeds = embeds.map((e) => buildEmbed(e));
-        const files = toFiles(attachments);
         if (files) sendOptions.files = files;
         const sent = await client.send(sendOptions);
         return {

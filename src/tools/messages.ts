@@ -18,7 +18,7 @@ import {
 } from "discord.js";
 import { z } from "zod";
 import { formatToolError } from "../errors.js";
-import { attachmentsShape, filesNote, hasMessageBody, toFiles } from "../attachments.js";
+import { attachmentsShape, filesNote, hasMessageBody, uploadOptions } from "../attachments.js";
 import {
   discord,
   getTextChannel,
@@ -489,13 +489,13 @@ const tools = [
     handle: async ({ channel_id, content, attachments }) => {
       const channel = await getTextChannel(channel_id);
       if (attachments) assertCanAttach(channel);
-      const files = toFiles(attachments);
-      const sent = await channel.send({ content: content || undefined, files });
+      const upload = uploadOptions(attachments);
+      const sent = await channel.send({ content: content || undefined, ...upload });
       return {
         content: [
           {
             type: "text",
-            text: `✅ Message sent (id: ${sent.id}) in #${channel.name}.${filesNote(files)}`,
+            text: `✅ Message sent (id: ${sent.id}) in #${channel.name}.${filesNote(upload?.files)}`,
           },
         ],
       };
@@ -530,13 +530,13 @@ const tools = [
       const channel = await getTextChannel(channel_id);
       if (attachments) assertCanAttach(channel);
       const target = await channel.messages.fetch({ message: message_id, cache: false });
-      const files = toFiles(attachments);
-      const sent = await target.reply({ content: content || undefined, files });
+      const upload = uploadOptions(attachments);
+      const sent = await target.reply({ content: content || undefined, ...upload });
       return {
         content: [
           {
             type: "text",
-            text: `✅ Reply sent (id: ${sent.id}) to message ${message_id} in #${channel.name}.${filesNote(files)}`,
+            text: `✅ Reply sent (id: ${sent.id}) to message ${message_id} in #${channel.name}.${filesNote(upload?.files)}`,
           },
         ],
       };
@@ -1016,17 +1016,17 @@ const tools = [
       const channel = await getTextChannel(channel_id);
       assertCanEmbed(channel);
       if (attachments) assertCanAttach(channel);
-      const files = toFiles(attachments);
+      const upload = uploadOptions(attachments);
       const sent = await channel.send({
         content: content || undefined,
         embeds: [buildEmbed(embedArgs)],
-        files,
+        ...upload,
       });
       return {
         content: [
           {
             type: "text",
-            text: `✅ Embed sent (id: ${sent.id}) in #${channel.name}.${filesNote(files)}`,
+            text: `✅ Embed sent (id: ${sent.id}) in #${channel.name}.${filesNote(upload?.files)}`,
           },
         ],
       };
@@ -1090,13 +1090,13 @@ const tools = [
       assertCanEmbed(channel);
       if (attachments) assertCanAttach(channel);
       const built = embeds.map((e) => buildEmbed(e));
-      const files = toFiles(attachments);
-      const sent = await channel.send({ content: content || undefined, embeds: built, files });
+      const upload = uploadOptions(attachments);
+      const sent = await channel.send({ content: content || undefined, embeds: built, ...upload });
       return {
         content: [
           {
             type: "text",
-            text: `✅ ${built.length} embeds sent (id: ${sent.id}) in #${channel.name}.${filesNote(files)}`,
+            text: `✅ ${built.length} embeds sent (id: ${sent.id}) in #${channel.name}.${filesNote(upload?.files)}`,
           },
         ],
       };

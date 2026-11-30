@@ -8,6 +8,7 @@ import {
   Options,
   PermissionFlagsBits,
   PermissionsBitField,
+  REST,
   RESTJSONErrorCodes,
   type ChannelFlagsBitField,
   type Collection,
@@ -44,6 +45,8 @@ function envEnabled(name: string): boolean {
   return value === undefined || !/^(false|0|no|off)$/i.test(value.trim());
 }
 
+const REST_TIMEOUT_MS = 15_000;
+
 const messageContentEnabled = envEnabled("DISCORD_MESSAGE_CONTENT");
 const guildMembersEnabled = envEnabled("DISCORD_GUILD_MEMBERS");
 
@@ -56,7 +59,7 @@ export const discord = new Client({
     ...(messageContentEnabled ? [GatewayIntentBits.MessageContent] : []),
     ...(guildMembersEnabled ? [GatewayIntentBits.GuildMembers] : []),
   ],
-  rest: { retries: 3, timeout: 15_000, rejectOnRateLimit: rejectOnBatchRateLimit },
+  rest: { retries: 3, timeout: REST_TIMEOUT_MS, rejectOnRateLimit: rejectOnBatchRateLimit },
   sweepers: {
     ...Options.DefaultSweeperSettings,
     messages: SWEEP.messages,
@@ -73,6 +76,18 @@ export const discord = new Client({
     invites: { interval: SWEEP.invites.interval, filter: () => () => true },
   },
 });
+
+let restOnce: REST | undefined;
+
+/**
+ * A REST client that never sends a request twice. The client's REST re-sends a request that
+ * timed out, upload included, and Discord does not deduplicate a forum post by the nonce of
+ * its starter message: a slow upload could create the post up to four times.
+ */
+export function restWithoutRetry(): REST {
+  restOnce ??= new REST({ timeout: REST_TIMEOUT_MS, retries: 0 }).setToken(DISCORD_TOKEN ?? "");
+  return restOnce;
+}
 
 let discordReady = false;
 let loginPromise: Promise<void> | null = null;

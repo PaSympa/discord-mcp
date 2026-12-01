@@ -85,8 +85,9 @@ let restOnce: REST | undefined;
  * its starter message: a slow upload could create the post up to four times.
  */
 export function restWithoutRetry(): REST {
-  restOnce ??= new REST({ timeout: REST_TIMEOUT_MS, retries: 0 }).setToken(DISCORD_TOKEN ?? "");
-  return restOnce;
+  restOnce ??= new REST({ timeout: REST_TIMEOUT_MS, retries: 0 });
+  // login() strips a "Bot " or "Bearer " prefix into discord.token; every tool runs after it.
+  return restOnce.setToken(discord.token ?? "");
 }
 
 let discordReady = false;

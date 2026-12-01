@@ -171,6 +171,10 @@ pre {
   font-family: var(--mono);
   font-variant-ligatures: none;
 }
+code .nw {
+  display: inline-block;
+  max-width: 100%;
+}
 button,
 input,
 select {

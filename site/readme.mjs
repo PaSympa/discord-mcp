@@ -28,7 +28,8 @@ const detailsOf = (text) =>
 /**
  * Reads the parts of README.md the site renders: the promise, the install links, the demo,
  * the prompts, the quick start, the profiles, the safety notes, the client setups, the
- * remote clients, the configuration table and the troubleshooting list.
+ * remote clients, the configuration table, the command-line options and the troubleshooting
+ * list.
  */
 export function parseReadme(text) {
   const { head, map } = sections(text);
@@ -110,19 +111,35 @@ export function parseReadme(text) {
   };
 
   const [configText, optionsText] = section("Configuration").split(/^### Command-line options$/m);
-  need(optionsText, 'section "### Command-line options"');
   const configBlocks = blocks(configText);
   const configTable = need(
     configBlocks.find((b) => b.type === "table"),
     "configuration table",
   );
+  const variables = configTable.rows.map(([name, fallback, text]) => ({
+    name: plain(name),
+    fallback,
+    text,
+  }));
+  const optionBlocks = blocks(need(optionsText, 'section "### Command-line options"'));
+  const optionTable = optionBlocks.findIndex((b) => b.type === "table");
+  need(optionBlocks[optionTable], "command-line option table");
+  const options = optionBlocks[optionTable].rows.map(([name, overrides, text]) => {
+    const variable = overrides === "none" ? null : plain(overrides);
+    if (variable && !variables.some((v) => v.name === variable))
+      throw new Error(
+        `README.md: ${plain(name)} overrides ${variable}, a variable it does not list.`,
+      );
+    return { name: plain(name), flag: plain(name).split(" ")[0], overrides: variable, text };
+  });
   const configuration = {
-    variables: configTable.rows.map(([name, fallback, text]) => ({
-      name: plain(name),
-      fallback,
-      text,
-    })),
+    variables,
     notes: configBlocks.filter((b) => b.type === "p").map((b) => b.text),
+    options: {
+      intro: optionBlocks.slice(0, optionTable),
+      list: options,
+      outro: optionBlocks.slice(optionTable + 1),
+    },
   };
 
   const troubleshooting = need(

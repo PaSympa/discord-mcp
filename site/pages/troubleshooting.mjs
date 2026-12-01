@@ -1,4 +1,4 @@
-import { tpl } from "../client/tpl.mjs";
+import { formatInt, tpl } from "../client/tpl.mjs";
 import { docPage, docSection, UP } from "./docs.mjs";
 import { md, toolChip } from "./parts.mjs";
 
@@ -20,6 +20,9 @@ export const QUOTES = {
   dmAllowList: "is not a member of any guild in the DISCORD_ALLOWED_GUILDS allow-list.",
   unknownToolset: "unknown toolset(s)",
   noReadOnly: "leaves no tool to expose: the toolsets in",
+  supportedOptions: "Supported options: --toolsets <list>, --read-only, --help.",
+  attachFiles:
+    "Discord refuses a message with files without it (50013 Missing Permissions). The call stopped before reaching Discord.",
 };
 
 const said = (text) => tpl`<pre class="said"><code>${text}</code></pre>`;
@@ -32,6 +35,19 @@ export function renderTroubleshooting(site) {
       throw new Error(`README Troubleshooting has no item starting "${start}".`);
     })();
   const chip = (name) => toolChip(site, name, UP);
+  const list = (items) =>
+    tpl`${items.slice(0, -1).map((x, i) => tpl`${x}${i < items.length - 2 ? ", " : " and "}`)}${items.at(-1)}`;
+  const upload = site.tools.filter((t) => t.definition.inputSchema.properties?.attachments);
+  const files = upload[0]?.definition.inputSchema.properties.attachments;
+  if (!upload.some((t) => t.name === "discord_send_webhook_message"))
+    throw new Error("discord_send_webhook_message no longer takes attachments.");
+  for (const t of upload)
+    if (JSON.stringify(t.definition.inputSchema.properties.attachments) !== JSON.stringify(files))
+      throw new Error(`${t.name} takes attachments with other limits than ${upload[0].name}.`);
+  // The per-call total is a refine the JSON schema does not carry: only the description states it.
+  const total = files.items.properties.data.maxLength;
+  if (!files.description.includes(`at most ${total} base64 characters`))
+    throw new Error(`The attachments description no longer caps a call at ${total} characters.`);
   const item = (id, title, body) =>
     tpl`<section class="issue" id="${id}" aria-labelledby="${id}-h"><h3 id="${id}-h">${title}</h3>${body}</section>`;
   const readmeItem = (id, start, extra = "") => {
@@ -66,7 +82,12 @@ export function renderTroubleshooting(site) {
       item(
         "startup",
         "The server stops at startup",
-        tpl`<p>An invalid setting stops the server before it lists any tool, with a message that names the variable or the command-line option it came from:</p>${said(`discord-mcp: Invalid DISCORD_MCP_TOOLSETS: ${QUOTES.unknownToolset} "chanels". Known: all, ${site.toolsets.map((t) => t.name).join(", ")}.`)}${said(`discord-mcp: DISCORD_MCP_READ_ONLY ${QUOTES.noReadOnly} DISCORD_MCP_TOOLSETS ("channels") have no read-only tool. Add a toolset with read tools, such as discovery, or turn read-only mode off.`)}<p>Your client then shows the server as failed, and its MCP log holds the message. The <a href="${UP}configuration/">configuration reference</a> lists the accepted values.</p>`,
+        tpl`<p>An invalid setting stops the server before it lists any tool, with a message that names the variable or the <a href="${UP}configuration/#command-line-options">command-line option</a> it came from:</p>${said(`discord-mcp: Invalid DISCORD_MCP_TOOLSETS: ${QUOTES.unknownToolset} "chanels". Known: all, ${site.toolsets.map((t) => t.name).join(", ")}.`)}${said(`discord-mcp: DISCORD_MCP_READ_ONLY ${QUOTES.noReadOnly} DISCORD_MCP_TOOLSETS ("channels") have no read-only tool. Add a toolset with read tools, such as discovery, or turn read-only mode off.`)}<p>An argument the server does not know stops it too. The message lists the options it accepts:</p>${said(`discord-mcp: Unknown option '--readonly'. ${QUOTES.supportedOptions}`)}<p>Your client then shows the server as failed, and its MCP log holds the message. The <a href="${UP}configuration/">configuration reference</a> lists the accepted values.</p>`,
+      ),
+      item(
+        "option-ignored",
+        "A command-line option has no effect",
+        tpl`<p>${md(site, "Versions before 2.7.0 ignore their arguments and start as if none were given. On 2.6.x, `--read-only` still exposes the write tools. Check the version your `args` pin. Pin 2.7.0 or later, or set the variable the option overrides instead.", UP)} See <a href="${UP}configuration/#command-line-options">command-line options</a>.</p>`,
       ),
       item(
         "tools-twice",
@@ -90,6 +111,11 @@ export function renderTroubleshooting(site) {
         "missing-access",
         "50001 Missing Access",
         tpl`${said(QUOTES.missingAccess)}<p>Give the bot View Channel on the channel, and Read Message History to read or fetch messages. In a thread, the parent channel's permissions apply. ${chip("discord_get_channel_permissions")} shows the overwrites in place.</p>`,
+      ),
+      item(
+        "attach-files",
+        "A message with files fails",
+        tpl`${said(`The bot lacks the Attach Files permission in #general (123456789012345678). ${QUOTES.attachFiles}`)}<p>${list(upload.map((t) => chip(t.name)))} take files in <code>attachments</code>. The tools that send as the bot check Attach Files before the upload. Grant it on a role the bot holds or in the channel's overwrites. In a thread, the parent channel's permissions apply. A webhook needs no permission, so files sent through one need none either. The <a href="${UP}guide/#invite-the-bot">invite link</a> asks for it from 2.7.0. A bot invited with an older link may lack it.</p><p>One call takes up to ${files.maxItems} files and ${formatInt(total)} base64 characters in all, just under 1 MiB. A larger call is refused before anything reaches Discord.</p>`,
       ),
       readmeItem(
         "read-message-history",

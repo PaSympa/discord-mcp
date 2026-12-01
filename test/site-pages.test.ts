@@ -1524,6 +1524,7 @@ const navOf = (html: string) =>
   /<nav class="nav" id="site-nav" aria-label="Site">([\s\S]*?)<\/nav>/.exec(html)![1];
 const srcText = () =>
   [
+    "cli.ts",
     "client.ts",
     "confirm.ts",
     "errors.ts",
@@ -1739,6 +1740,48 @@ test("the configuration page documents every README variable with its plugin and
     assert.equal(bund.includes(`<code>${b}</code>`), Boolean(b), `${name}: bundle ${b}`);
     if (p) assert.ok(plug.startsWith(plugin.userConfig[p].title), `${name}: plugin title`);
   }
+});
+
+test("the configuration page lists every README command-line option and the variable it overrides", () => {
+  const readme = readFileSync(join(__dirname, "..", "README.md"), "utf8");
+  const section = readme.split("\n### Command-line options\n")[1].split("\n## ")[0];
+  const rows = [...section.matchAll(/^\| `(--?[a-z-]+)[^`]*` +\| (?:`([A-Z_]+)`|none) +\|/gm)].map(
+    (m) => ({ flag: m[1], overrides: m[2] }),
+  );
+  const flags = rows.map((r) => r.flag);
+  for (const flag of ["--toolsets", "--read-only"]) assert.ok(flags.includes(flag), flag);
+  const cli = readFileSync(join(__dirname, "..", "src", "cli.ts"), "utf8");
+  const html = read("configuration/index.html");
+  const options =
+    /<section class="doc-sec" id="command-line-options"[\s\S]*?(?=<section class="doc-sec")/.exec(
+      html,
+    );
+  assert.ok(options, "the page has a command-line options section");
+  const entry = (id: string, within: string) =>
+    new RegExp(`<section class="env" id="${id}"[\\s\\S]*?</section>`).exec(within)?.[0];
+  for (const flag of ["--toolsets", "--read-only"])
+    assert.ok(entry(`option-${flag.slice(2)}`, options![0]), `${flag} is listed on the page`);
+  for (const { flag, overrides } of rows) {
+    assert.ok(cli.includes(flag), `${flag} is parsed by src/cli.ts`);
+    const id = `option-${flag.slice(2)}`;
+    const block = entry(id, options![0]);
+    assert.ok(block, `${flag} has its own entry`);
+    assert.match(block!, new RegExp(`<h3 id="${id}-h"><code>${flag}[ <]`), `${flag} heads it`);
+    if (!overrides) continue;
+    assert.ok(block!.includes(`href="#${overrides}"`), `${flag} links to ${overrides}`);
+    assert.ok(entry(overrides, html)!.includes(`href="#${id}"`), `${overrides} links to ${flag}`);
+  }
+  const text = unescape(textOf(options![0].replace(/<wbr>/g, "")));
+  const paragraphs = section
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter((p) => p && !/^(\||```)/.test(p))
+    .map((p) => p.replace(/`/g, "").replace(/\s+/g, " "));
+  assert.ok(paragraphs.length >= 3, "README paragraphs under Command-line options");
+  for (const p of paragraphs) assert.ok(text.includes(p), `README paragraph "${p}" on the page`);
+  assert.match(text, /Since 2\.7\.0/, "the version that added the options");
+  assert.ok(text.includes("npx -y @pasympa/discord-mcp@2.7.0 --toolsets"), "a pinned example");
+  assert.match(html, /<li><a href="#command-line-options">Command-line options<\/a><\/li>/);
 });
 
 test("the guide sets up every README client and asks for the permissions the invite link holds", async () => {

@@ -66,7 +66,7 @@ export function renderTroubleshooting(site) {
       item(
         "startup",
         "The server stops at startup",
-        tpl`<p>An invalid setting stops the server before it lists any tool, with a message that names the variable or the command-line option it came from:</p>${said(`Invalid DISCORD_MCP_TOOLSETS: ${QUOTES.unknownToolset} "chanels". Known: all, ${site.toolsets.map((t) => t.name).join(", ")}.`)}${said(`DISCORD_MCP_READ_ONLY ${QUOTES.noReadOnly} DISCORD_MCP_TOOLSETS ("channels") have no read-only tool. Add a toolset with read tools, such as discovery, or turn read-only mode off.`)}<p>Your client then shows the server as failed, and its MCP log holds the message. The <a href="${UP}configuration/">configuration reference</a> lists the accepted values.</p>`,
+        tpl`<p>An invalid setting stops the server before it lists any tool, with a message that names the variable or the command-line option it came from:</p>${said(`discord-mcp: Invalid DISCORD_MCP_TOOLSETS: ${QUOTES.unknownToolset} "chanels". Known: all, ${site.toolsets.map((t) => t.name).join(", ")}.`)}${said(`discord-mcp: DISCORD_MCP_READ_ONLY ${QUOTES.noReadOnly} DISCORD_MCP_TOOLSETS ("channels") have no read-only tool. Add a toolset with read tools, such as discovery, or turn read-only mode off.`)}<p>Your client then shows the server as failed, and its MCP log holds the message. The <a href="${UP}configuration/">configuration reference</a> lists the accepted values.</p>`,
       ),
       item(
         "tools-twice",

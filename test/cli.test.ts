@@ -233,6 +233,9 @@ test(
       [[], { DISCORD_MCP_CONFIRM: "ask" }, 'Invalid DISCORD_MCP_CONFIRM: "ask".'],
       [["--toolsets", "discovery", "--toolsets", "all"], {}, SUPPORTED],
       [["--foo"], {}, SUPPORTED],
+      [["--toolsets", "--read-only"], {}, SUPPORTED],
+      [[], { DISCORD_MCP_TRANSPORT: "sse" }, 'Invalid DISCORD_MCP_TRANSPORT: "sse".'],
+      [[], { DISCORD_MCP_READ_ONLY: "banana" }, 'Invalid DISCORD_MCP_READ_ONLY: "banana".'],
       [["stdio"], {}, SUPPORTED],
     ];
     await Promise.all(

@@ -36,7 +36,8 @@ function parse(args: string[]) {
       allowPositionals: false,
     }).values;
   } catch (err) {
-    throw new SettingError(`${(err as Error).message.replace(/\.?$/, ".")} ${SUPPORTED}`, {
+    const message = (err as Error).message.replace(/\s*\n\s*/g, " ").replace(/\.?$/, ".");
+    throw new SettingError(`${message} ${SUPPORTED}`, {
       cause: err,
     });
   }

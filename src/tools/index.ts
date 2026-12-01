@@ -8,7 +8,7 @@
  * 3. Import and add it to `allToolsets` below (the key is its `DISCORD_MCP_TOOLSETS` name)
  */
 
-import { commandLine } from "../cli.js";
+import { SettingError, commandLine } from "../cli.js";
 import type { ToolModule, ToolDefinition, ToolHandler, ToolResult, ToolContext } from "./types.js";
 
 import discovery from "./discovery.js";
@@ -77,7 +77,7 @@ export function selectModules(): ToolModule[] {
   if (names.includes("all")) return Object.values(allToolsets);
   const unknown = names.filter((n) => !(n in allToolsets));
   if (unknown.length > 0 || names.length === 0) {
-    throw new Error(
+    throw new SettingError(
       `Invalid ${name}: unknown toolset(s) ${unknown.map((n) => `"${n}"`).join(", ") || "(none selected)"}. ` +
         `Known: all, ${Object.keys(allToolsets).join(", ")}.`,
     );
@@ -99,7 +99,7 @@ export function parseSwitch(name: string, value: string | undefined, unset: bool
   if (normalized === "") return unset;
   if (SWITCH_ON.includes(normalized)) return true;
   if (SWITCH_OFF.includes(normalized)) return false;
-  throw new Error(
+  throw new SettingError(
     `Invalid ${name}: "${raw}". ` +
       `Accepted: ${SWITCH_ON.join(", ")} to enable it; ${SWITCH_OFF.join(", ")} to disable it.`,
   );
@@ -142,7 +142,7 @@ export function selectTools(): {
   if (definitions.length === 0) {
     const readOnlyName = commandLine().readOnly ? "--read-only" : "DISCORD_MCP_READ_ONLY";
     const toolsets = toolsetsSetting();
-    throw new Error(
+    throw new SettingError(
       `${readOnlyName} leaves no tool to expose: the toolsets in ${toolsets.name} ` +
         `("${toolsets.value}") have no read-only tool. ` +
         `Add a toolset with read tools, such as discovery, or turn read-only mode off.`,

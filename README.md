@@ -363,11 +363,11 @@ The intent flags only change what the bot requests when it connects. Requesting 
 
 Since 2.7.0, two settings also exist as command-line options, for clients and catalogs that can pass arguments but not these variables. An option given on the command line overrides its variable, over stdio and HTTP alike. Older versions ignore their arguments: on 2.6.x, `--read-only` still exposes the write tools.
 
-| Option              | Overrides                    | Description                                                                                                                           |
-| ------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `--toolsets <list>` | `DISCORD_MCP_TOOLSETS`       | Comma-separated toolsets to expose, or `all`. Also `--toolsets=<list>`. An unknown name or an empty list stops the server at startup. |
-| `--read-only`       | `DISCORD_MCP_READ_ONLY=true` | Expose only the tools annotated `readOnlyHint: true`.                                                                                 |
-| `--help`            | none                         | Print the usage on stderr and exit. Also `-h`.                                                                                        |
+| Option              | Overrides               | Description                                                                                                                                                  |
+| ------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--toolsets <list>` | `DISCORD_MCP_TOOLSETS`  | Comma-separated toolsets to expose, or `all`. Also `--toolsets=<list>`. An unknown name, an empty list or a second `--toolsets` stops the server at startup. |
+| `--read-only`       | `DISCORD_MCP_READ_ONLY` | Expose only the tools annotated `readOnlyHint: true`, whatever the variable holds.                                                                           |
+| `--help`            | none                    | Print the usage on stderr and exit. Also `-h`.                                                                                                               |
 
 The options follow the package name in `args`, and the token stays in `env`:
 

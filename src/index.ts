@@ -4,7 +4,7 @@
  * Streamable HTTP server in `http.ts`. Server construction lives in `server.ts` (testable
  * via in-memory transport); the Discord client in `client.ts`.
  */
-// First: the tool registry reads the command-line options when it loads.
+// First: --help answers, and the options are set, before anything else loads.
 import "./argv.js";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { readFileSync } from "fs";
@@ -12,8 +12,9 @@ import type { Server } from "http";
 import type { AddressInfo } from "net";
 import { join } from "path";
 import { PassThrough, finished } from "stream";
+import type { Server as McpServer } from "@modelcontextprotocol/server";
+import { SettingError } from "./cli.js";
 import { discord } from "./client.js";
-import { createServer } from "./server.js";
 
 const pkg = JSON.parse(readFileSync(join(__dirname, "..", "package.json"), "utf-8"));
 const version: string = pkg.version;
@@ -32,13 +33,15 @@ function selectTransport(): "stdio" | "http" {
   const value = raw.toLowerCase();
   if (value === "" || value === "stdio") return "stdio";
   if (value === "http") return "http";
-  throw new Error(
+  throw new SettingError(
     `Invalid DISCORD_MCP_TRANSPORT: "${raw}". Accepted: stdio (the default) or http.`,
   );
 }
 
 async function main() {
-  if (selectTransport() === "http") return serveHttp();
+  // Imported here: the settings it reads when it loads throw into the catch below, not uncaught.
+  const { createServer } = await import("./server.js");
+  if (selectTransport() === "http") return serveHttp(() => createServer(version));
   finished(process.stdin, { writable: false }, () =>
     setTimeout(shutdown, DISCONNECT_GRACE_MS).unref(),
   );
@@ -56,11 +59,11 @@ async function main() {
   console.error(`discord-mcp v${version} running on stdio.`);
 }
 
-async function serveHttp() {
+async function serveHttp(newServer: () => McpServer) {
   // Imported on demand, so that stdio never loads the HTTP stack.
   const { exposureWarning, readHttpConfig, startHttpServer } = await import("./http.js");
   const config = readHttpConfig();
-  httpServer = await startHttpServer(config, () => createServer(version));
+  httpServer = await startHttpServer(config, newServer);
   const { port } = httpServer.address() as AddressInfo;
   const host = config.host.includes(":") ? `[${config.host}]` : config.host;
   console.error(
@@ -89,7 +92,8 @@ process.on("unhandledRejection", (reason) => console.error("Unhandled rejection:
 process.on("uncaughtException", (err) => console.error("Uncaught exception:", err));
 
 main().catch((err) => {
-  console.error("Fatal:", err);
+  if (err instanceof SettingError) console.error(`discord-mcp: ${err.message}`);
+  else console.error("Fatal:", err);
   discord.destroy();
   process.exit(1);
 });

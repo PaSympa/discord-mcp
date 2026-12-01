@@ -49,6 +49,8 @@ test("parseCommandLine refuses any other argument and lists the supported option
     [["--", "extra"], "extra"],
     [["--toolsets"], "--toolsets"],
     [["--read-only=true"], "--read-only"],
+    [["--toolsets", "discovery", "--toolsets", "all"], "--toolsets' is given 2 times"],
+    [["--toolsets=discovery", "--toolsets=messages"], "--toolsets' is given 2 times"],
   ];
   for (const [args, token] of refused) {
     assert.throws(
@@ -216,34 +218,31 @@ test(
 );
 
 test(
-  "an invalid command line stops the server before it lists a tool",
+  "an invalid setting stops the server with one line, before it lists a tool",
   { timeout: 60_000 },
   async () => {
-    const cases: [string[], (stderr: string) => boolean][] = [
-      [
-        ["--toolsets", "chanels"],
-        (e) => e.includes('Invalid --toolsets: unknown toolset(s) "chanels".'),
-      ],
-      [
-        ["--toolsets="],
-        (e) => e.includes("Invalid --toolsets: unknown toolset(s) (none selected)."),
-      ],
+    const cases: [string[], Record<string, string>, string][] = [
+      [["--toolsets", "chanels"], {}, 'Invalid --toolsets: unknown toolset(s) "chanels".'],
+      [["--toolsets="], {}, "Invalid --toolsets: unknown toolset(s) (none selected)."],
       [
         ["--toolsets", "channels", "--read-only"],
-        (e) =>
-          e.includes(
-            '--read-only leaves no tool to expose: the toolsets in --toolsets ("channels")',
-          ),
+        {},
+        '--read-only leaves no tool to expose: the toolsets in --toolsets ("channels")',
       ],
-      [["--foo"], (e) => /^discord-mcp: /m.test(e) && e.includes("--foo") && e.includes(SUPPORTED)],
-      [["stdio"], (e) => /^discord-mcp: /m.test(e) && e.includes("stdio") && e.includes(SUPPORTED)],
+      [[], { DISCORD_MCP_TOOLSETS: "chanels" }, "Invalid DISCORD_MCP_TOOLSETS: unknown toolset(s)"],
+      [[], { DISCORD_MCP_CONFIRM: "ask" }, 'Invalid DISCORD_MCP_CONFIRM: "ask".'],
+      [["--toolsets", "discovery", "--toolsets", "all"], {}, SUPPORTED],
+      [["--foo"], {}, SUPPORTED],
+      [["stdio"], {}, SUPPORTED],
     ];
     await Promise.all(
-      cases.map(async ([args, said]) => {
-        const run = start(args);
+      cases.map(async ([args, env, said]) => {
+        const run = start(args, env);
         run.child.stdin.end();
-        assert.equal(await run.closed, 1, run.stderr());
-        assert.ok(said(run.stderr()), `${args.join(" ")}: ${run.stderr()}`);
+        const what = `${args.join(" ")} ${JSON.stringify(env)}: ${run.stderr()}`;
+        assert.equal(await run.closed, 1, what);
+        assert.match(run.stderr(), /^discord-mcp: [^\n]+\n$/, what);
+        assert.ok(run.stderr().includes(said), what);
         assert.equal(run.stdout(), "");
       }),
     );

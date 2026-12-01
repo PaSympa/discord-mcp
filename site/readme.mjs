@@ -109,7 +109,9 @@ export function parseReadme(text) {
     ).items.map((item) => leadOf(item, "HTTP security")),
   };
 
-  const configBlocks = blocks(section("Configuration"));
+  const [configText, optionsText] = section("Configuration").split(/^### Command-line options$/m);
+  need(optionsText, 'section "### Command-line options"');
+  const configBlocks = blocks(configText);
   const configTable = need(
     configBlocks.find((b) => b.type === "table"),
     "configuration table",

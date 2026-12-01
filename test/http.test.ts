@@ -586,8 +586,8 @@ function childEnv(env: Record<string, string>): NodeJS.ProcessEnv {
 }
 
 /** Starts src/index.ts the way npx starts dist/index.js, collecting its stderr. */
-function startIndex(env: Record<string, string>) {
-  const child = spawn(process.execPath, ["--import", "tsx", join("src", "index.ts")], {
+function startIndex(env: Record<string, string>, args: string[] = []) {
+  const child = spawn(process.execPath, ["--import", "tsx", join("src", "index.ts"), ...args], {
     cwd: root,
     env: childEnv(env),
     stdio: "pipe",
@@ -705,6 +705,41 @@ test(
       !run.stderr().includes(TOKEN) && !run.stderr().includes(bot),
       "stderr prints a token",
     );
+  },
+);
+
+test(
+  "http mode applies --toolsets and --read-only over the variables",
+  { timeout: 60_000 },
+  async () => {
+    const run = startIndex(
+      {
+        DISCORD_MCP_TRANSPORT: "http",
+        DISCORD_MCP_HTTP_TOKEN: TOKEN,
+        DISCORD_MCP_HTTP_PORT: "0",
+        DISCORD_TOKEN: randomBytes(30).toString("base64url"),
+        DISCORD_MCP_TOOLSETS: "channels",
+        DISCORD_MCP_READ_ONLY: "false",
+      },
+      ["--toolsets", "discovery,messages", "--read-only"],
+    );
+    try {
+      const childPort = await listeningPort(run);
+      const client = new Client({ name: "http-test", version: "0.0.0" });
+      const url = new URL(`http://127.0.0.1:${childPort}/mcp`);
+      await client.connect(
+        new StreamableHTTPClientTransport(url, { requestInit: { headers: AUTH } }),
+      );
+      const { tools } = await client.listTools();
+      await client.close();
+      assert.deepEqual(
+        tools.map((tool) => tool.name),
+        toolNames({ DISCORD_MCP_TOOLSETS: "discovery,messages", DISCORD_MCP_READ_ONLY: "true" }),
+      );
+    } finally {
+      run.child.kill();
+    }
+    await run.closed;
   },
 );
 

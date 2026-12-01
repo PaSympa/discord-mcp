@@ -8,6 +8,7 @@
  * 3. Import and add it to `allToolsets` below (the key is its `DISCORD_MCP_TOOLSETS` name)
  */
 
+import { commandLine } from "../cli.js";
 import type { ToolModule, ToolDefinition, ToolHandler, ToolResult, ToolContext } from "./types.js";
 
 import discovery from "./discovery.js";
@@ -46,16 +47,28 @@ const allToolsets: Record<string, ToolModule> = {
 };
 
 /**
- * Selects which toolsets to expose from `DISCORD_MCP_TOOLSETS` (comma-separated,
- * case-insensitive). Unset, empty, or `all` exposes everything; unknown names throw
- * at startup: a typo must not silently expose the full destructive surface.
+ * The toolset list and the name its startup errors give: `--toolsets` when the command line
+ * has it, else `DISCORD_MCP_TOOLSETS`. Only the variable treats empty as unset: the bundle
+ * and the plugin pass "" for a blank setting, while an empty `--toolsets` is a mistake.
+ */
+function toolsetsSetting(): { name: string; value: string | undefined } {
+  const option = commandLine().toolsets;
+  if (option !== undefined) return { name: "--toolsets", value: option.trim() };
+  const value = process.env.DISCORD_MCP_TOOLSETS?.trim() || undefined;
+  return { name: "DISCORD_MCP_TOOLSETS", value };
+}
+
+/**
+ * Selects which toolsets to expose from `--toolsets` or `DISCORD_MCP_TOOLSETS`
+ * (comma-separated, case-insensitive). Unset or `all` exposes everything; unknown names
+ * throw at startup: a typo must not silently expose the full destructive surface.
  */
 export function selectModules(): ToolModule[] {
-  const raw = process.env.DISCORD_MCP_TOOLSETS?.trim();
-  if (!raw) return Object.values(allToolsets);
+  const { name, value } = toolsetsSetting();
+  if (value === undefined) return Object.values(allToolsets);
   const names = [
     ...new Set(
-      raw
+      value
         .split(",")
         .map((n) => n.trim().toLowerCase())
         .filter(Boolean),
@@ -65,7 +78,7 @@ export function selectModules(): ToolModule[] {
   const unknown = names.filter((n) => !(n in allToolsets));
   if (unknown.length > 0 || names.length === 0) {
     throw new Error(
-      `Invalid DISCORD_MCP_TOOLSETS: unknown toolset(s) ${unknown.map((n) => `"${n}"`).join(", ") || "(none selected)"}. ` +
+      `Invalid ${name}: unknown toolset(s) ${unknown.map((n) => `"${n}"`).join(", ") || "(none selected)"}. ` +
         `Known: all, ${Object.keys(allToolsets).join(", ")}.`,
     );
   }
@@ -92,16 +105,20 @@ export function parseSwitch(name: string, value: string | undefined, unset: bool
   );
 }
 
-/** Parses `DISCORD_MCP_READ_ONLY`, off when unset. */
+/**
+ * On with `--read-only`, which leaves `DISCORD_MCP_READ_ONLY` unread. Otherwise that
+ * variable decides, off when unset.
+ */
 export function readOnlyMode(): boolean {
+  if (commandLine().readOnly) return true;
   return parseSwitch("DISCORD_MCP_READ_ONLY", process.env.DISCORD_MCP_READ_ONLY, false);
 }
 
 /**
- * The exposed tools: `DISCORD_MCP_TOOLSETS`, narrowed by `DISCORD_MCP_READ_ONLY` to
+ * The exposed tools: the selected toolsets, narrowed by read-only mode to
  * the tools annotated `readOnlyHint: true`. Handlers are looked up from the kept
  * definitions, so a tool is callable exactly when it is listed.
- * @throws {Error} If either variable is invalid, or if read-only mode leaves no tool.
+ * @throws {Error} If either setting is invalid, or if read-only mode leaves no tool.
  */
 export function selectTools(): {
   definitions: ToolDefinition[];
@@ -123,9 +140,11 @@ export function selectTools(): {
     }
   }
   if (definitions.length === 0) {
+    const readOnlyName = commandLine().readOnly ? "--read-only" : "DISCORD_MCP_READ_ONLY";
+    const toolsets = toolsetsSetting();
     throw new Error(
-      `DISCORD_MCP_READ_ONLY leaves no tool to expose: the toolsets in DISCORD_MCP_TOOLSETS ` +
-        `("${process.env.DISCORD_MCP_TOOLSETS?.trim()}") have no read-only tool. ` +
+      `${readOnlyName} leaves no tool to expose: the toolsets in ${toolsets.name} ` +
+        `("${toolsets.value}") have no read-only tool. ` +
         `Add a toolset with read tools, such as discovery, or turn read-only mode off.`,
     );
   }

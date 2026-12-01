@@ -18,8 +18,8 @@ export const QUOTES = {
     "are hidden from the bot and left out of matches, so a channel missing here may still exist.",
   allowList: "is not in the DISCORD_ALLOWED_GUILDS allow-list.",
   dmAllowList: "is not a member of any guild in the DISCORD_ALLOWED_GUILDS allow-list.",
-  unknownToolset: "Invalid DISCORD_MCP_TOOLSETS: unknown toolset(s)",
-  noReadOnly: "DISCORD_MCP_READ_ONLY leaves no tool to expose",
+  unknownToolset: "unknown toolset(s)",
+  noReadOnly: "leaves no tool to expose: the toolsets in",
 };
 
 const said = (text) => tpl`<pre class="said"><code>${text}</code></pre>`;
@@ -66,7 +66,7 @@ export function renderTroubleshooting(site) {
       item(
         "startup",
         "The server stops at startup",
-        tpl`<p>An invalid setting stops the server before it lists any tool, with a message that names the variable:</p>${said(`${QUOTES.unknownToolset} "chanels". Known: all, ${site.toolsets.map((t) => t.name).join(", ")}.`)}${said(`${QUOTES.noReadOnly}: the toolsets in DISCORD_MCP_TOOLSETS ("channels") have no read-only tool. Add a toolset with read tools, such as discovery, or turn read-only mode off.`)}<p>Your client then shows the server as failed, and its MCP log holds the message. The <a href="${UP}configuration/">configuration reference</a> lists the accepted values.</p>`,
+        tpl`<p>An invalid setting stops the server before it lists any tool, with a message that names the variable:</p>${said(`Invalid DISCORD_MCP_TOOLSETS: ${QUOTES.unknownToolset} "chanels". Known: all, ${site.toolsets.map((t) => t.name).join(", ")}.`)}${said(`DISCORD_MCP_READ_ONLY ${QUOTES.noReadOnly} DISCORD_MCP_TOOLSETS ("channels") have no read-only tool. Add a toolset with read tools, such as discovery, or turn read-only mode off.`)}<p>Your client then shows the server as failed, and its MCP log holds the message. The <a href="${UP}configuration/">configuration reference</a> lists the accepted values.</p>`,
       ),
       item(
         "tools-twice",

@@ -359,6 +359,26 @@ When n8n runs in Docker, `127.0.0.1` is the n8n container itself. Run the server
 
 The intent flags only change what the bot requests when it connects. Requesting a privileged intent that is not enabled in the Developer Portal closes the connection with code `4014`; set the flag to `false` to connect anyway. What the tools can read is governed by the portal toggles: every message is fetched over the REST API, which Discord gates on the portal setting alone. With Message Content off in the portal, message bodies come back empty (`content`, `embeds`, `attachments`), except the bot's own messages, DMs and messages that mention the bot; with Server Members off, member listing fails.
 
+### Command-line options
+
+Since 2.7.0, two settings also exist as command-line options, for clients and catalogs that can pass arguments but not these variables. An option given on the command line overrides its variable, over stdio and HTTP alike. Older versions ignore their arguments: on 2.6.x, `--read-only` still exposes the write tools.
+
+| Option              | Overrides                    | Description                                                                                                                           |
+| ------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `--toolsets <list>` | `DISCORD_MCP_TOOLSETS`       | Comma-separated toolsets to expose, or `all`. Also `--toolsets=<list>`. An unknown name or an empty list stops the server at startup. |
+| `--read-only`       | `DISCORD_MCP_READ_ONLY=true` | Expose only the tools annotated `readOnlyHint: true`.                                                                                 |
+| `--help`            | none                         | Print the usage on stderr and exit. Also `-h`.                                                                                        |
+
+The options follow the package name in `args`, and the token stays in `env`:
+
+```json
+"command": "npx",
+"args": ["-y", "@pasympa/discord-mcp", "--toolsets", "discovery,messages", "--read-only"],
+"env": { "DISCORD_TOKEN": "YOUR_BOT_TOKEN" }
+```
+
+A catalog that pins a version needs 2.7.0 or later, such as `npx -y @pasympa/discord-mcp@2.7.0 --toolsets discovery,messages`. Any other argument stops the server at startup and lists the supported options.
+
 ## Tools
 
 108 tools in 15 toolsets. Each one documents its permissions, side effects and return shape in its description.

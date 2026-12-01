@@ -4,6 +4,8 @@
  * Streamable HTTP server in `http.ts`. Server construction lives in `server.ts` (testable
  * via in-memory transport); the Discord client in `client.ts`.
  */
+// First: the tool registry reads the command-line options when it loads.
+import "./argv.js";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { readFileSync } from "fs";
 import type { Server } from "http";

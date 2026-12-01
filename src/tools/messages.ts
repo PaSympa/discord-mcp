@@ -18,11 +18,13 @@ import {
 } from "discord.js";
 import { z } from "zod";
 import { formatToolError } from "../errors.js";
+import { attachmentsShape, filesNote, hasMessageBody, uploadOptions } from "../attachments.js";
 import {
   discord,
   getTextChannel,
   fetchChannelChecked,
   validateId,
+  assertCanAttach,
   assertCanEmbed,
   assertCanReadHistory,
   getThreadChannel,
@@ -473,15 +475,29 @@ const tools = [
       idempotentHint: false,
       openWorldHint: true,
     },
-    schema: z.object({
-      channel_id: snowflake.describe("ID (snowflake) of the target channel or thread."),
-      content: messageText.describe("Plain-text body of the message (max 2000 characters)."),
-    }),
-    handle: async ({ channel_id, content }) => {
+    schema: z
+      .object({
+        channel_id: snowflake.describe("ID (snowflake) of the target channel or thread."),
+        content: messageText
+          .optional()
+          .describe(
+            "Plain-text body of the message (max 2000 characters). Optional with attachments.",
+          ),
+        ...attachmentsShape,
+      })
+      .refine(hasMessageBody, "At least one of content or attachments is required."),
+    handle: async ({ channel_id, content, attachments }) => {
       const channel = await getTextChannel(channel_id);
-      const sent = await channel.send(content);
+      if (attachments) assertCanAttach(channel);
+      const upload = uploadOptions(attachments);
+      const sent = await channel.send({ content: content || undefined, ...upload });
       return {
-        content: [{ type: "text", text: `✅ Message sent (id: ${sent.id}) in #${channel.name}.` }],
+        content: [
+          {
+            type: "text",
+            text: `✅ Message sent (id: ${sent.id}) in #${channel.name}.${filesNote(upload?.files)}`,
+          },
+        ],
       };
     },
   }),
@@ -496,22 +512,31 @@ const tools = [
       idempotentHint: false,
       openWorldHint: true,
     },
-    schema: z.object({
-      channel_id: channelId.describe(
-        "ID (snowflake) of the channel or thread containing the message.",
-      ),
-      message_id: messageId.describe("ID of the message to reply to."),
-      content: messageText.describe("Plain-text body of the reply (max 2000 characters)."),
-    }),
-    handle: async ({ channel_id, message_id, content }) => {
+    schema: z
+      .object({
+        channel_id: channelId.describe(
+          "ID (snowflake) of the channel or thread containing the message.",
+        ),
+        message_id: messageId.describe("ID of the message to reply to."),
+        content: messageText
+          .optional()
+          .describe(
+            "Plain-text body of the reply (max 2000 characters). Optional with attachments.",
+          ),
+        ...attachmentsShape,
+      })
+      .refine(hasMessageBody, "At least one of content or attachments is required."),
+    handle: async ({ channel_id, message_id, content, attachments }) => {
       const channel = await getTextChannel(channel_id);
+      if (attachments) assertCanAttach(channel);
       const target = await channel.messages.fetch({ message: message_id, cache: false });
-      const sent = await target.reply(content);
+      const upload = uploadOptions(attachments);
+      const sent = await target.reply({ content: content || undefined, ...upload });
       return {
         content: [
           {
             type: "text",
-            text: `✅ Reply sent (id: ${sent.id}) to message ${message_id} in #${channel.name}.`,
+            text: `✅ Reply sent (id: ${sent.id}) to message ${message_id} in #${channel.name}.${filesNote(upload?.files)}`,
           },
         ],
       };
@@ -985,16 +1010,25 @@ const tools = [
       channel_id: snowflake.describe("ID (snowflake) of the target channel or thread."),
       content: embedContent,
       ...embedFieldsShape,
+      ...attachmentsShape,
     }),
-    handle: async ({ channel_id, content, ...embedArgs }) => {
+    handle: async ({ channel_id, content, attachments, ...embedArgs }) => {
       const channel = await getTextChannel(channel_id);
       assertCanEmbed(channel);
+      if (attachments) assertCanAttach(channel);
+      const upload = uploadOptions(attachments);
       const sent = await channel.send({
         content: content || undefined,
         embeds: [buildEmbed(embedArgs)],
+        ...upload,
       });
       return {
-        content: [{ type: "text", text: `✅ Embed sent (id: ${sent.id}) in #${channel.name}.` }],
+        content: [
+          {
+            type: "text",
+            text: `✅ Embed sent (id: ${sent.id}) in #${channel.name}.${filesNote(upload?.files)}`,
+          },
+        ],
       };
     },
   }),
@@ -1049,17 +1083,20 @@ const tools = [
         .optional()
         .describe("Optional plain text shown above the embeds (max 2000 characters)."),
       embeds: embedArraySchema.describe("Array of embed objects to send (max 10)."),
+      ...attachmentsShape,
     }),
-    handle: async ({ channel_id, content, embeds }) => {
+    handle: async ({ channel_id, content, embeds, attachments }) => {
       const channel = await getTextChannel(channel_id);
       assertCanEmbed(channel);
+      if (attachments) assertCanAttach(channel);
       const built = embeds.map((e) => buildEmbed(e));
-      const sent = await channel.send({ content: content || undefined, embeds: built });
+      const upload = uploadOptions(attachments);
+      const sent = await channel.send({ content: content || undefined, embeds: built, ...upload });
       return {
         content: [
           {
             type: "text",
-            text: `✅ ${built.length} embeds sent (id: ${sent.id}) in #${channel.name}.`,
+            text: `✅ ${built.length} embeds sent (id: ${sent.id}) in #${channel.name}.${filesNote(upload?.files)}`,
           },
         ],
       };

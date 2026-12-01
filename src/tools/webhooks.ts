@@ -2,6 +2,7 @@ import { WebhookClient } from "discord.js";
 import { z } from "zod";
 import { discord, fetchChannelChecked, assertAllowedGuild, allowListActive } from "../client.js";
 import { buildEmbed, embedArraySchema } from "../embeds.js";
+import { attachmentsShape, filesNote, hasMessageBody, toFiles } from "../attachments.js";
 import {
   defineTool,
   defineModule,
@@ -70,28 +71,39 @@ const tools = [
       idempotentHint: false,
       openWorldHint: true,
     },
-    schema: z.object({
-      webhook_id: webhookId.describe("ID (snowflake) of the webhook to send through."),
-      webhook_token: webhookToken.describe(
-        "Secret token of the webhook (from discord_create_webhook or discord_list_webhooks).",
-      ),
-      content: messageText
-        .optional()
-        .describe(
-          "Plain-text body of the message (max 2000 characters). Optional if embeds are provided.",
+    schema: z
+      .object({
+        webhook_id: webhookId.describe("ID (snowflake) of the webhook to send through."),
+        webhook_token: webhookToken.describe(
+          "Secret token of the webhook (from discord_create_webhook or discord_list_webhooks).",
         ),
-      username: z
-        .string()
-        .optional()
-        .describe("Override the webhook's default display name for this message."),
-      avatar_url: httpUrl
-        .optional()
-        .describe("Override the webhook's default avatar for this message."),
-      embeds: embedArraySchema
-        .optional()
-        .describe("Up to 10 embed objects to attach to the webhook message."),
-    }),
-    handle: async ({ webhook_id, webhook_token, content, username, avatar_url, embeds }) => {
+        content: messageText
+          .optional()
+          .describe(
+            "Plain-text body of the message (max 2000 characters). Optional if embeds or attachments are provided.",
+          ),
+        username: z
+          .string()
+          .optional()
+          .describe("Override the webhook's default display name for this message."),
+        avatar_url: httpUrl
+          .optional()
+          .describe("Override the webhook's default avatar for this message."),
+        embeds: embedArraySchema
+          .optional()
+          .describe("Up to 10 embed objects to attach to the webhook message."),
+        ...attachmentsShape,
+      })
+      .refine(hasMessageBody, "At least one of content, embeds or attachments is required."),
+    handle: async ({
+      webhook_id,
+      webhook_token,
+      content,
+      username,
+      avatar_url,
+      embeds,
+      attachments,
+    }) => {
       if (!webhook_token) throw new Error("webhook_token is required.");
       if (allowListActive()) {
         const guildOfWebhook = (await discord.fetchWebhook(webhook_id, webhook_token)).guildId;
@@ -101,18 +113,25 @@ const tools = [
           );
         assertAllowedGuild(guildOfWebhook);
       }
-      const client = new WebhookClient({ id: webhook_id, token: webhook_token });
+      const files = toFiles(attachments);
+      // @discordjs/rest re-sends a request that timed out, upload included.
+      const client = new WebhookClient(
+        { id: webhook_id, token: webhook_token },
+        files ? { rest: { retries: 0 } } : undefined,
+      );
       try {
         const sendOptions: Record<string, unknown> = {};
         if (content) sendOptions.content = content;
         if (username) sendOptions.username = username;
         if (avatar_url) sendOptions.avatarURL = avatar_url;
         if (embeds) sendOptions.embeds = embeds.map((e) => buildEmbed(e));
-        if (!sendOptions.content && !sendOptions.embeds) {
-          throw new Error("At least one of content or embeds is required.");
-        }
+        if (files) sendOptions.files = files;
         const sent = await client.send(sendOptions);
-        return { content: [{ type: "text", text: `✅ Webhook message sent (id: ${sent.id}).` }] };
+        return {
+          content: [
+            { type: "text", text: `✅ Webhook message sent (id: ${sent.id}).${filesNote(files)}` },
+          ],
+        };
       } finally {
         client.destroy();
       }

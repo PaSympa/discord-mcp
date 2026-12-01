@@ -5,6 +5,7 @@ import { discord } from "../src/client.js";
 import { messageText, textUpTo } from "../src/tools/define.js";
 import { buildEmbed, embedObjectSchema, type EmbedInput } from "../src/embeds.js";
 import { formatToolError } from "../src/errors.js";
+import { MAX_BASE64_LENGTH } from "../src/attachments.js";
 import { selectModules } from "../src/tools/index.js";
 import type { ToolModule } from "../src/tools/types.js";
 import messages from "../src/tools/messages.js";
@@ -104,6 +105,21 @@ const LIMITS: [ToolModule, string, (string | number)[], number][] = [
   [dm, "discord_edit_dm_embed", ["fields"], 25],
   [dm, "discord_reply_dm", ["content"], 2000],
   [members, "discord_set_nickname", ["nickname"], 32],
+  ...(
+    [
+      [messages, "discord_send_message"],
+      [messages, "discord_reply_message"],
+      [messages, "discord_send_embed"],
+      [messages, "discord_send_multiple_embeds"],
+      [forums, "discord_create_forum_post"],
+      [forums, "discord_reply_to_forum"],
+      [webhooks, "discord_send_webhook_message"],
+    ] as const
+  ).flatMap(([mod, tool]): [ToolModule, string, (string | number)[], number][] => [
+    [mod, tool, ["attachments", 0, "data"], MAX_BASE64_LENGTH],
+    [mod, tool, ["attachments", 0, "filename"], 255],
+    [mod, tool, ["attachments", 0, "description"], 1024],
+  ]),
 ];
 
 for (const [mod, tool, path, max] of LIMITS) {

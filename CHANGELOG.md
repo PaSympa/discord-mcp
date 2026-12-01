@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `discord_send_message`, `discord_reply_message`, `discord_send_embed`, `discord_send_multiple_embeds`, `discord_create_forum_post`, `discord_reply_to_forum` and `discord_send_webhook_message` take an optional `attachments`: up to 10 files, each as base64 `data` and a `filename`, with an optional alt-text `description` and a `spoiler` flag. `spoiler: true` adds Discord's `SPOILER_` name prefix and `false` removes it. The files of one call hold at most 1,398,100 base64 characters together, just under 1 MiB (a single file of 1,048,575 bytes), checked before anything is decoded or sent: discord.js aborts a request after 15 seconds and retries it, upload included. A message with files carries a nonce that Discord enforces, so a retry returns the message already posted instead of posting it again. A forum post with files is sent once, without a retry, since Discord does not deduplicate a forum post by its starter message's nonce. A webhook message with files is sent once too. `content` is optional on the send, reply and forum tools when files are attached, and a call with no content, embed or file is refused before it reaches Discord. Without the Attach Files permission, the six tools that send as the bot stop before the upload with an error that names it. A webhook does not need it. The confirmation says how many files were attached. The README invite link adds Attach Files. Contributed by [@cryhot](https://github.com/cryhot) in [#145](https://github.com/PaSympa/discord-mcp/pull/145), based on work by [@jrmelsha](https://github.com/jrmelsha) in [UserGeneratedLLC/discord-mcp](https://github.com/UserGeneratedLLC/discord-mcp)
+
+### Changed
+
+- A request that Discord does not answer in time fails with an error that says it timed out and may still have taken effect, such as a posted message, so check the channel before retrying. It used to say `This operation was aborted`
+
 ## [2.6.2] - 2026-11-28
 
 ### Changed

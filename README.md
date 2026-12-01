@@ -52,7 +52,7 @@
 2. **Invite it to your server.** Replace `YOUR_CLIENT_ID` with the Application ID from **General Information**, then open the link:
 
    ```
-   https://discord.com/oauth2/authorize?client_id=YOUR_CLIENT_ID&scope=bot&permissions=2833846131322103
+   https://discord.com/oauth2/authorize?client_id=YOUR_CLIENT_ID&scope=bot&permissions=2833846131354871
    ```
 
    It requests the permissions most tools use. Remove the ones you do not need in the authorization screen.
@@ -79,13 +79,13 @@ You can also install it once with `npm i -g @pasympa/discord-mcp`, which adds a 
 
 ## Expose only what you need
 
-The full set of 108 tools costs about 43k tokens of context when a client loads them all. Most assistants need a fraction of it: set `DISCORD_MCP_TOOLSETS` to the toolsets you want.
+The full set of 108 tools costs about 44k tokens of context when a client loads them all. Most assistants need a fraction of it: set `DISCORD_MCP_TOOLSETS` to the toolsets you want.
 
 | Profile              | `DISCORD_MCP_TOOLSETS`                           | Tools | Context     |
 | -------------------- | ------------------------------------------------ | ----- | ----------- |
-| Everything (default) | unset                                            | 108   | ~43k tokens |
-| Chat assistant       | `discovery,messages`                             | 27    | ~13k tokens |
-| Community manager    | `discovery,messages,forums,scheduled_events`     | 44    | ~20k tokens |
+| Everything (default) | unset                                            | 108   | ~44k tokens |
+| Chat assistant       | `discovery,messages`                             | 27    | ~14k tokens |
+| Community manager    | `discovery,messages,forums,scheduled_events`     | 44    | ~21k tokens |
 | Moderator            | `discovery,members,moderation,roles,permissions` | 34    | ~12k tokens |
 | Audit and stats      | `discovery,stats,moderation`                     | 6     | ~2k tokens  |
 
@@ -381,8 +381,8 @@ The intent flags only change what the bot requests when it connects. Requesting 
 | Tool                              | Description                                              |
 | --------------------------------- | -------------------------------------------------------- |
 | `discord_read_messages`           | Read messages, paging back through history               |
-| `discord_send_message`            | Send a plain text message                                |
-| `discord_reply_message`           | Reply to a specific message                              |
+| `discord_send_message`            | Send a text message, optionally with files               |
+| `discord_reply_message`           | Reply to a specific message, optionally with files       |
 | `discord_edit_message`            | Edit a message sent by the bot                           |
 | `discord_delete_message`          | Delete a specific message                                |
 | `discord_add_reaction`            | Add a reaction emoji to a message                        |
@@ -393,9 +393,9 @@ The intent flags only change what the bot requests when it connects. Requesting 
 | `discord_remove_thread_member`    | Remove a member from a thread                            |
 | `discord_list_channel_threads`    | List a text channel's threads, paged                     |
 | `discord_bulk_delete_messages`    | Delete up to 100 messages by ID, after a preview         |
-| `discord_send_embed`              | Send a rich embed with all options                       |
+| `discord_send_embed`              | Send a rich embed with all options, and optional files   |
 | `discord_edit_embed`              | Edit an embed previously sent by the bot                 |
-| `discord_send_multiple_embeds`    | Send up to 10 embeds in a single message                 |
+| `discord_send_multiple_embeds`    | Send up to 10 embeds in one message, and optional files  |
 | `discord_pin_message`             | Pin or unpin a message                                   |
 | `discord_get_message_attachments` | List a message's attachments with download urls          |
 | `discord_fetch_pinned_messages`   | List a channel's pinned messages, paged                  |
@@ -493,10 +493,10 @@ The intent flags only change what the bot requests when it connects. Requesting 
 | ------------------------------ | ------------------------------------ |
 | `discord_get_forum_channels`   | List all forum channels in a guild   |
 | `discord_create_forum_channel` | Create a new forum channel           |
-| `discord_create_forum_post`    | Create a post/thread in a forum      |
+| `discord_create_forum_post`    | Create a forum post (files optional) |
 | `discord_get_forum_post`       | Get a post's details and messages    |
 | `discord_list_forum_threads`   | List threads (active + archived)     |
-| `discord_reply_to_forum`       | Reply to a forum post                |
+| `discord_reply_to_forum`       | Reply to a post (files optional)     |
 | `discord_delete_forum_post`    | Delete a forum thread                |
 | `discord_get_forum_tags`       | Get available tags                   |
 | `discord_set_forum_tags`       | Set/update tags on a forum           |
@@ -510,7 +510,7 @@ The intent flags only change what the bot requests when it connects. Requesting 
 | Tool                             | Description                                       |
 | -------------------------------- | ------------------------------------------------- |
 | `discord_create_webhook`         | Create a webhook on a channel                     |
-| `discord_send_webhook_message`   | Send via webhook (custom username/avatar, embeds) |
+| `discord_send_webhook_message`   | Send via webhook (username/avatar, embeds, files) |
 | `discord_edit_webhook`           | Edit a webhook's name, avatar, or channel         |
 | `discord_delete_webhook`         | Delete a webhook                                  |
 | `discord_list_webhooks`          | List webhooks for a channel or guild              |

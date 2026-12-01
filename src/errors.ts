@@ -35,5 +35,8 @@ export function formatToolError(err: unknown): string {
     const base = `Discord API error ${err.code} (HTTP ${err.status}): ${err.message}`;
     return hint ? `${base}. ${hint}` : base;
   }
+  // @discordjs/rest aborts a request at its timeout, after Discord may have acted on it.
+  if (err instanceof Error && err.name === "AbortError")
+    return "The request to Discord timed out and was aborted. It may or may not have taken effect: a message may have been posted. Check the channel before retrying.";
   return err instanceof Error ? err.message : String(err);
 }

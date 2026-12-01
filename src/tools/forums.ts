@@ -1,12 +1,31 @@
 import {
   ChannelType,
   ForumChannel,
+  MessagePayload,
+  Routes,
   ThreadChannel,
+  type APIThreadChannel,
   type GuildForumTag,
   type GuildForumTagEmoji,
+  type MessageTarget,
 } from "discord.js";
 import { z } from "zod";
-import { discord, fetchChannelChecked, getThreadChannel, assertCanReadHistory } from "../client.js";
+import {
+  attachmentsShape,
+  filesNote,
+  hasMessageBody,
+  toFiles,
+  uploadOptions,
+  type AttachmentInput,
+} from "../attachments.js";
+import {
+  discord,
+  fetchChannelChecked,
+  getThreadChannel,
+  assertCanAttach,
+  assertCanReadHistory,
+  restWithoutRetry,
+} from "../client.js";
 import { MAX_FETCH_LIMIT, MIN_ARCHIVED_THREAD_LIMIT } from "../constants.js";
 import { embedSummary, embedField } from "../embeds.js";
 import {
@@ -43,6 +62,32 @@ async function getForumChannel(channelId: string, { force = false } = {}): Promi
   if (!channel || channel.type !== ChannelType.GuildForum)
     throw new Error(`Channel ${channelId} is not a forum channel or doesn't exist.`);
   return channel as ForumChannel;
+}
+
+/**
+ * Creates a forum post with files as forum.threads.create would, through a REST client that
+ * never re-sends: Discord ignores the starter message's nonce, so a retry would post twice.
+ */
+async function createPostWithFiles(
+  forum: ForumChannel,
+  post: { name: string; content?: string; appliedTags: string[] },
+  attachments: readonly AttachmentInput[],
+): Promise<APIThreadChannel> {
+  const { body, files } = await MessagePayload.create(forum.threads as unknown as MessageTarget, {
+    content: post.content || undefined,
+    files: toFiles(attachments),
+  })
+    .resolveBody()
+    .resolveFiles();
+  return (await restWithoutRetry().post(Routes.threads(forum.id), {
+    body: {
+      name: post.name,
+      auto_archive_duration: forum.defaultAutoArchiveDuration ?? undefined,
+      applied_tags: post.appliedTags,
+      message: body,
+    },
+    files: files ?? undefined,
+  })) as APIThreadChannel;
 }
 
 const tagInput = z.strictObject({
@@ -169,29 +214,36 @@ const tools = [
       idempotentHint: false,
       openWorldHint: true,
     },
-    schema: z.object({
-      forum_channel_id: snowflake.describe("ID (snowflake) of the forum channel to post in."),
-      title: textUpTo(100).describe(
-        "Title of the post, used as the thread name (max 100 characters).",
-      ),
-      content: messageText.describe("Body of the post's starter message (max 2000 characters)."),
-      applied_tags: z
-        .array(z.string())
-        .optional()
-        .describe("Optional tag IDs to apply. Get valid IDs from discord_get_forum_tags."),
-    }),
-    handle: async ({ forum_channel_id, title, content, applied_tags }) => {
+    schema: z
+      .object({
+        forum_channel_id: snowflake.describe("ID (snowflake) of the forum channel to post in."),
+        title: textUpTo(100).describe(
+          "Title of the post, used as the thread name (max 100 characters).",
+        ),
+        content: messageText
+          .optional()
+          .describe(
+            "Body of the post's starter message (max 2000 characters). Optional with attachments.",
+          ),
+        applied_tags: z
+          .array(z.string())
+          .optional()
+          .describe("Optional tag IDs to apply. Get valid IDs from discord_get_forum_tags."),
+        ...attachmentsShape,
+      })
+      .refine(hasMessageBody, "At least one of content or attachments is required."),
+    handle: async ({ forum_channel_id, title, content, applied_tags, attachments }) => {
       const forum = await getForumChannel(forum_channel_id);
-      const thread = await forum.threads.create({
-        name: title,
-        message: { content },
-        appliedTags: applied_tags ?? [],
-      });
+      if (attachments) assertCanAttach(forum);
+      const appliedTags = applied_tags ?? [];
+      const thread = attachments
+        ? await createPostWithFiles(forum, { name: title, content, appliedTags }, attachments)
+        : await forum.threads.create({ name: title, message: { content }, appliedTags });
       return {
         content: [
           {
             type: "text",
-            text: `✅ Forum post "${thread.name}" created (id: ${thread.id}) in #${forum.name}.`,
+            text: `✅ Forum post "${thread.name}" created (id: ${thread.id}) in #${forum.name}.${filesNote(attachments)}`,
           },
         ],
       };
@@ -307,16 +359,28 @@ const tools = [
       idempotentHint: false,
       openWorldHint: true,
     },
-    schema: z.object({
-      thread_id: snowflake.describe("ID (snowflake) of the forum post (thread) to reply in."),
-      content: messageText.describe("Plain-text body of the reply (max 2000 characters)."),
-    }),
-    handle: async ({ thread_id, content }) => {
+    schema: z
+      .object({
+        thread_id: snowflake.describe("ID (snowflake) of the forum post (thread) to reply in."),
+        content: messageText
+          .optional()
+          .describe(
+            "Plain-text body of the reply (max 2000 characters). Optional with attachments.",
+          ),
+        ...attachmentsShape,
+      })
+      .refine(hasMessageBody, "At least one of content or attachments is required."),
+    handle: async ({ thread_id, content, attachments }) => {
       const thread = await getThreadChannel(thread_id);
-      const sent = await thread.send(content);
+      if (attachments) assertCanAttach(thread);
+      const upload = uploadOptions(attachments);
+      const sent = await thread.send({ content: content || undefined, ...upload });
       return {
         content: [
-          { type: "text", text: `✅ Reply sent (id: ${sent.id}) in thread "${thread.name}".` },
+          {
+            type: "text",
+            text: `✅ Reply sent (id: ${sent.id}) in thread "${thread.name}".${filesNote(upload?.files)}`,
+          },
         ],
       };
     },

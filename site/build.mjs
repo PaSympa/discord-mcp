@@ -150,6 +150,7 @@ function configModel(readme) {
       bundle: bundle[v.name] ?? null,
     })),
     notes: readme.configuration.notes,
+    options: readme.configuration.options,
   };
 }
 

@@ -6,7 +6,12 @@ export const NPM = "https://www.npmjs.com/package/@pasympa/discord-mcp";
 export const DOCS = [
   { key: "guide", path: "guide/", name: "Guide", llms: "setup and every client" },
   { key: "recipes", path: "recipes/", name: "Recipes", llms: "whole tasks, prompt by prompt" },
-  { key: "configuration", path: "configuration/", name: "Configuration", llms: "every variable" },
+  {
+    key: "configuration",
+    path: "configuration/",
+    name: "Configuration",
+    llms: "every variable and command-line option",
+  },
   {
     key: "troubleshooting",
     path: "troubleshooting/",

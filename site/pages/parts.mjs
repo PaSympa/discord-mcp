@@ -49,13 +49,22 @@ export function readmeLink(url, up, local = new Set()) {
   return `${REPO}/blob/main/${url}`;
 }
 
+/** Inline code that may break after a slash, but not after the leading hyphen of a flag. */
+const inlineCode = (code) =>
+  code
+    .split(/( +)/)
+    .map((word) =>
+      /^--?[a-z]/i.test(word)
+        ? `<span class="nw">${esc(word)}</span>`
+        : esc(word).replace(/([/\\])/g, "$1<wbr>"),
+    )
+    .join("");
+
 /** Inline README Markdown, with tool names turned into catalog links. */
 export function md(site, text, up, local) {
   return inline(text, {
     code: (code) =>
-      site.byName.has(code)
-        ? toolChip(site, code, up)
-        : `<code>${esc(code).replace(/([/\\])/g, "$1<wbr>")}</code>`,
+      site.byName.has(code) ? toolChip(site, code, up) : `<code>${inlineCode(code)}</code>`,
     link: (url) => readmeLink(url, up, local),
   });
 }

@@ -209,10 +209,12 @@ test("read_dms hides relayed messages unless a gateway header shows the caller i
   process.env.DISCORD_DM_RELAY = "true";
   await dmRelayStore().record(["700000000000000001"], RECIPIENT, SENDER);
   await dmRelayStore().recordSource("700000000000000002");
+  await dmRelayStore().recordNotice("700000000000000003");
   stubUser([
     { id: "700000000000000000", content: "a notification" },
     { id: "700000000000000001", content: "📨 From someone" },
     { id: "700000000000000002", content: "their answer" },
+    { id: "700000000000000003", content: "⚠️ Several people wrote to you through me" },
   ]);
   const hidden = (await readDms()({ user_id: RECIPIENT })).structuredContent as {
     messages: { id: string }[];
@@ -222,14 +224,77 @@ test("read_dms hides relayed messages unless a gateway header shows the caller i
     hidden.messages.map((m) => m.id),
     ["700000000000000000"],
   );
-  assert.equal(hidden.hidden_relayed, 2);
+  assert.equal(hidden.hidden_relayed, 3);
 
   process.env.DISCORD_DM_RELAY_CALLER_HEADER = "x-discord-user-id";
   const owner = callerFromHeaders({ "x-discord-user-id": RECIPIENT });
   const shown = (await runAsCaller(owner, () => readDms()({ user_id: RECIPIENT })))
     .structuredContent as { messages: unknown[]; hidden_relayed?: number };
-  assert.equal(shown.messages.length, 3);
+  assert.equal(shown.messages.length, 4);
   assert.equal(shown.hidden_relayed, undefined);
+});
+
+test("with the relay on, the edit and delete DM tools refuse a relayed message before reaching Discord", async () => {
+  process.env.DISCORD_DM_RELAY = "true";
+  await dmRelayStore().record(["700000000000000011"], RECIPIENT, SENDER);
+  await dmRelayStore().recordNotice("700000000000000012");
+  const fetches = mock.method(discord.users, "fetch", async () => {
+    throw new Error("Discord must not be reached");
+  });
+  const calls: [string, Record<string, unknown>][] = [
+    ["discord_edit_dm", { content: "rewritten" }],
+    ["discord_edit_dm_embed", { description: "rewritten" }],
+    ["discord_delete_dm", {}],
+  ];
+  for (const id of ["700000000000000011", "700000000000000012"])
+    for (const [name, extra] of calls)
+      await assert.rejects(
+        dm.handlers.get(name)!({ user_id: RECIPIENT, message_id: id, ...extra }),
+        new RegExp(`^Error: Message ${id} belongs to a relayed conversation`),
+        `${name} on ${id}`,
+      );
+  assert.equal(fetches.mock.callCount(), 0);
+});
+
+test("the edit and delete DM tools still reach an unrelayed message, and skip the store while the relay is off", async (t) => {
+  const isRelayed = mock.method(dmRelayStore(), "isRelayed");
+  const edits: unknown[] = [];
+  // discord.user is a plain field, null until login: set it the way allowlist.test.ts does.
+  const client = discord as unknown as { user: unknown };
+  client.user = { id: "424242424242424242" };
+  t.after(() => {
+    client.user = null;
+  });
+  mock.method(
+    discord.users,
+    "fetch",
+    async () =>
+      ({
+        username: "recipient",
+        createDM: async () => ({
+          messages: {
+            fetch: async () => ({
+              author: { id: "424242424242424242" },
+              edit: async (payload: unknown) => edits.push(payload),
+            }),
+          },
+        }),
+      }) as never,
+  );
+  await dm.handlers.get("discord_edit_dm")!({
+    user_id: RECIPIENT,
+    message_id: "700000000000000013",
+    content: "fixed typo",
+  });
+  assert.equal(isRelayed.mock.callCount(), 0, "the relay is off");
+  process.env.DISCORD_DM_RELAY = "true";
+  await dm.handlers.get("discord_edit_dm")!({
+    user_id: RECIPIENT,
+    message_id: "700000000000000013",
+    content: "fixed again",
+  });
+  assert.deepEqual(edits, ["fixed typo", "fixed again"]);
+  assert.equal(isRelayed.mock.callCount(), 1);
 });
 
 test("read_dms fails closed when the relay store cannot be read", async () => {

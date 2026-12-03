@@ -216,6 +216,7 @@ test("RelayStore saves every record before it resolves, and knows relayed messag
     store.record(["a"], RECIPIENT, SENDER),
     store.record(["b"], RECIPIENT, OTHER),
     store.recordSource(INCOMING),
+    store.recordNotice("n"),
   ]);
   const saved = JSON.parse(readFileSync(path, "utf8"));
   assert.deepEqual(Object.keys(saved.links).sort(), ["a", "b"]);
@@ -223,6 +224,7 @@ test("RelayStore saves every record before it resolves, and knows relayed messag
   assert.deepEqual(await reloaded.resolve(RECIPIENT, "b"), { kind: "peer", peer: OTHER });
   assert.equal(await reloaded.isRelayed("a"), true);
   assert.equal(await reloaded.isRelayed(INCOMING), true);
+  assert.equal(await reloaded.isRelayed("n"), true, "a notice names who wrote through the bot");
   assert.equal(await reloaded.isRelayed("z"), false);
 });
 

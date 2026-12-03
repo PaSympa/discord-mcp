@@ -277,10 +277,13 @@ export class RelayStore {
     return resolveRelay(await this.current(), author, replyToId, recentBotMessageIds, this.now());
   }
 
-  /** Whether a DM message is part of a relayed conversation: sent for someone, or forwarded. */
+  /**
+   * Whether a DM message is part of a relayed conversation: sent for someone, forwarded, or
+   * one of the relay's own notices, which name the people who wrote through the bot.
+   */
   async isRelayed(messageId: string): Promise<boolean> {
     const state = await this.current();
-    return messageId in state.links || messageId in state.sources;
+    return messageId in state.links || messageId in state.sources || messageId in state.notices;
   }
 }
 

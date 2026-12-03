@@ -61,6 +61,17 @@ function canReadRelayed(dmUserId: string): boolean {
 }
 const messageId = snowflake.describe("ID of the target message within the DM conversation.");
 
+/**
+ * With the relay on, a relayed message carries someone else's name or words, and only the
+ * relay's own checks decide who may send for whom: no tool may rewrite or remove it.
+ */
+async function assertNotRelayed(messageId: string, action: "edited" | "deleted"): Promise<void> {
+  if (dmRelayEnabled() && (await dmRelayStore().isRelayed(messageId)))
+    throw new Error(
+      `Message ${messageId} belongs to a relayed conversation, which the DM relay keeps as sent: it cannot be ${action}.`,
+    );
+}
+
 /** Tool definitions for direct messages. */
 const tools = [
   defineTool({
@@ -155,7 +166,7 @@ const tools = [
   defineTool({
     name: "discord_edit_dm",
     description:
-      "Edit the text content of a DM message previously sent by this bot. Only the bot's own DM messages can be edited. It changes the text and keeps any embed; discord_edit_dm_embed replaces the embed. Returns a confirmation. For a message in a server channel, use discord_edit_message. With DISCORD_ALLOWED_GUILDS set, the user must be a member of a listed server.",
+      "Edit the text content of a DM message previously sent by this bot. Only the bot's own DM messages can be edited, and with the DM relay on, not a relayed one. It changes the text and keeps any embed; discord_edit_dm_embed replaces the embed. Returns a confirmation. For a message in a server channel, use discord_edit_message. With DISCORD_ALLOWED_GUILDS set, the user must be a member of a listed server.",
     annotations: {
       title: "Edit DM",
       readOnlyHint: false,
@@ -171,6 +182,7 @@ const tools = [
       ),
     }),
     handle: async ({ user_id, message_id, content }) => {
+      await assertNotRelayed(message_id, "edited");
       const user = await fetchDmRecipient(user_id);
       const dm = await user.createDM();
       const msg = await dm.messages.fetch({ message: message_id, cache: false });
@@ -187,7 +199,7 @@ const tools = [
   defineTool({
     name: "discord_edit_dm_embed",
     description:
-      "Replace the embed on a DM message previously sent by this bot. Full replace, not merge: provided fields are applied and omitted fields are dropped. Omitting content, or passing an empty string, keeps the message's current text; this tool cannot clear it. Use discord_edit_dm to change only the text, or discord_edit_embed for a message in a server channel. Returns a confirmation. With DISCORD_ALLOWED_GUILDS set, the user must be a member of a listed server.",
+      "Replace the embed on a DM message previously sent by this bot, except a relayed one while the DM relay is on. Full replace, not merge: provided fields are applied and omitted fields are dropped. Omitting content, or passing an empty string, keeps the message's current text; this tool cannot clear it. Use discord_edit_dm to change only the text, or discord_edit_embed for a message in a server channel. Returns a confirmation. With DISCORD_ALLOWED_GUILDS set, the user must be a member of a listed server.",
     annotations: {
       title: "Edit DM embed",
       readOnlyHint: false,
@@ -204,6 +216,7 @@ const tools = [
       ...embedFieldsShape,
     }),
     handle: async ({ user_id, message_id, content, ...embedArgs }) => {
+      await assertNotRelayed(message_id, "edited");
       const user = await fetchDmRecipient(user_id);
       const dm = await user.createDM();
       const msg = await dm.messages.fetch({ message: message_id, cache: false });
@@ -226,7 +239,7 @@ const tools = [
   defineTool({
     name: "discord_delete_dm",
     description:
-      "Permanently delete a DM message previously sent by this bot. IRREVERSIBLE. The bot can only delete its own DM messages, not the recipient's. Returns a confirmation. For a message in a server channel, use discord_delete_message. With DISCORD_ALLOWED_GUILDS set, the user must be a member of a listed server.",
+      "Permanently delete a DM message previously sent by this bot. IRREVERSIBLE. The bot can only delete its own DM messages, not the recipient's, and with the DM relay on, not a relayed one. Returns a confirmation. For a message in a server channel, use discord_delete_message. With DISCORD_ALLOWED_GUILDS set, the user must be a member of a listed server.",
     annotations: {
       title: "Delete DM",
       readOnlyHint: false,
@@ -239,6 +252,7 @@ const tools = [
       message_id: messageId,
     }),
     handle: async ({ user_id, message_id }) => {
+      await assertNotRelayed(message_id, "deleted");
       const user = await fetchDmRecipient(user_id);
       const dm = await user.createDM();
       const msg = await dm.messages.fetch({ message: message_id, cache: false });
@@ -255,7 +269,7 @@ const tools = [
   defineTool({
     name: "discord_read_dms",
     description:
-      "Read the most recent messages from the bot's DM conversation with a user, oldest-to-newest. Returns { messages: [...] } with id, author, content, embed count, timestamp. Read-only, except that Discord opens an empty DM channel when none exists yet; nothing is sent. With the DM relay on, messages relayed between people are left out and counted in hidden_relayed, unless a gateway (header or request _meta) shows the caller is that user. For a server channel or thread, use discord_read_messages. With DISCORD_ALLOWED_GUILDS set, the user must be a member of a listed server.",
+      "Read the most recent messages from the bot's DM conversation with a user, oldest-to-newest. Returns { messages: [...] } with id, author, content, embed count, timestamp. Read-only, except that Discord opens an empty DM channel when none exists yet; nothing is sent. With the DM relay on, messages relayed between people and the relay's own notices are left out and counted in hidden_relayed, unless a gateway (header or request _meta) shows the caller is that user. For a server channel or thread, use discord_read_messages. With DISCORD_ALLOWED_GUILDS set, the user must be a member of a listed server.",
     annotations: { title: "Read DMs", readOnlyHint: true, openWorldHint: true },
     schema: z.object({
       user_id: userId,

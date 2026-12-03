@@ -7,6 +7,7 @@ import {
   type ServerContext,
 } from "@modelcontextprotocol/server";
 
+import { callerFromRequest, runAsCaller } from "./caller.js";
 import { ensureConnected } from "./client.js";
 import { CONFIRM_TIMEOUT_MS, ConfirmationStop, Confirmations, confirmMode } from "./confirm.js";
 import { formatToolError } from "./errors.js";
@@ -99,11 +100,14 @@ export function createServer(
 
     try {
       await ensureConnected();
-      return await handleTool(name, args, {
-        signal: ctx.mcpReq.signal,
-        progress: progressReporter(ctx.mcpReq),
-        confirm,
-      });
+      const caller = callerFromRequest({ headers: ctx.http?.req?.headers, meta: req.params._meta });
+      return await runAsCaller(caller, () =>
+        handleTool(name, args, {
+          signal: ctx.mcpReq.signal,
+          progress: progressReporter(ctx.mcpReq),
+          confirm,
+        }),
+      );
     } catch (err: unknown) {
       if (err instanceof ConfirmationStop) return err.result;
       return {

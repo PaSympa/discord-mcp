@@ -101,6 +101,27 @@
           "description": "Comma-separated hostnames, without port, accepted in the Host header of HTTP requests besides localhost, 127.0.0.1 and [::1], such as the public name a reverse proxy forwards.",
           "format": "string",
           "placeholder": "discord-mcp.example.com"
+        },
+        {
+          "name": "DISCORD_DM_RELAY",
+          "description": "Set to true to relay answers to DMs sent with relay_to back to their sender. Keeps the bot connected and stores who wrote to whom. Accepts true/false, 1/0, yes/no or on/off; any other value stops the server at startup.",
+          "format": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "DISCORD_DM_RELAY_STORE",
+          "description": "File where the DM relay keeps its links. Default ~/.discord-mcp/dm-relay.json.",
+          "format": "string"
+        },
+        {
+          "name": "DISCORD_DM_RELAY_CALLER_HEADER",
+          "description": "Name of a request header in which a trusted gateway sets the caller's Discord user ID. When set, relay_to must equal it.",
+          "format": "string"
+        },
+        {
+          "name": "DISCORD_DM_RELAY_CALLER_META",
+          "description": "Key in the _meta of each tools/call request where a trusted gateway sets the caller's Discord user ID. Works over stdio. When set, relay_to must equal it.",
+          "format": "string"
         }
       ]
     },
@@ -184,6 +205,27 @@
           "description": "Comma-separated hostnames, without port, accepted in the Host header of HTTP requests besides localhost, 127.0.0.1 and [::1], such as the public name a reverse proxy forwards.",
           "format": "string",
           "placeholder": "discord-mcp.example.com"
+        },
+        {
+          "name": "DISCORD_DM_RELAY",
+          "description": "Set to true to relay answers to DMs sent with relay_to back to their sender. Keeps the bot connected and stores who wrote to whom. Accepts true/false, 1/0, yes/no or on/off; any other value stops the server at startup.",
+          "format": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "DISCORD_DM_RELAY_STORE",
+          "description": "File where the DM relay keeps its links. Default ~/.discord-mcp/dm-relay.json.",
+          "format": "string"
+        },
+        {
+          "name": "DISCORD_DM_RELAY_CALLER_HEADER",
+          "description": "Name of a request header in which a trusted gateway sets the caller's Discord user ID. When set, relay_to must equal it.",
+          "format": "string"
+        },
+        {
+          "name": "DISCORD_DM_RELAY_CALLER_META",
+          "description": "Key in the _meta of each tools/call request where a trusted gateway sets the caller's Discord user ID. Works over stdio. When set, relay_to must equal it.",
+          "format": "string"
         }
       ]
     }

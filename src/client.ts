@@ -6,6 +6,7 @@ import {
   GatewayIntentBits,
   GuildChannel,
   Options,
+  Partials,
   PermissionFlagsBits,
   PermissionsBitField,
   REST,
@@ -20,6 +21,7 @@ import {
 } from "discord.js";
 import { rejectOnBatchRateLimit } from "./batch.js";
 import { SWEEP } from "./constants.js";
+import { dmRelayEnabled } from "./dmRelayStore.js";
 
 /**
  * Initializes the Discord.js client with the gateway intents (privileged ones
@@ -49,6 +51,8 @@ const REST_TIMEOUT_MS = 15_000;
 
 const messageContentEnabled = envEnabled("DISCORD_MESSAGE_CONTENT");
 const guildMembersEnabled = envEnabled("DISCORD_GUILD_MEMBERS");
+/** The DM relay hears DMs to the bot; DM channels arrive uncached, hence the Channel partial. */
+const dmRelayOn = dmRelayEnabled();
 
 export const discord = new Client({
   // No GuildMessages: nothing consumes MessageCreate, yet it caches every message plus
@@ -58,7 +62,9 @@ export const discord = new Client({
     GatewayIntentBits.GuildScheduledEvents,
     ...(messageContentEnabled ? [GatewayIntentBits.MessageContent] : []),
     ...(guildMembersEnabled ? [GatewayIntentBits.GuildMembers] : []),
+    ...(dmRelayOn ? [GatewayIntentBits.DirectMessages] : []),
   ],
+  ...(dmRelayOn ? { partials: [Partials.Channel] } : {}),
   rest: { retries: 3, timeout: REST_TIMEOUT_MS, rejectOnRateLimit: rejectOnBatchRateLimit },
   sweepers: {
     ...Options.DefaultSweeperSettings,

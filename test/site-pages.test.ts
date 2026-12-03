@@ -1527,6 +1527,7 @@ const srcText = () =>
     "cli.ts",
     "client.ts",
     "confirm.ts",
+    "dmRelayStore.ts",
     "errors.ts",
     "http.ts",
     "index.ts",

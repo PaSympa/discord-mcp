@@ -15,6 +15,8 @@ import { PassThrough, finished } from "stream";
 import type { Server as McpServer } from "@modelcontextprotocol/server";
 import { SettingError } from "./cli.js";
 import { discord } from "./client.js";
+import { startDmRelay } from "./dmRelay.js";
+import { dmRelayEnabled } from "./dmRelayStore.js";
 
 const pkg = JSON.parse(readFileSync(join(__dirname, "..", "package.json"), "utf-8"));
 const version: string = pkg.version;
@@ -41,7 +43,10 @@ function selectTransport(): "stdio" | "http" {
 async function main() {
   // Imported here: the settings it reads when it loads throw into the catch below, not uncaught.
   const { createServer } = await import("./server.js");
-  if (selectTransport() === "http") return serveHttp(() => createServer(version));
+  const mode = selectTransport();
+  // The relay listens for DMs from startup, not from the first tool call.
+  if (dmRelayEnabled()) startDmRelay();
+  if (mode === "http") return serveHttp(() => createServer(version));
   finished(process.stdin, { writable: false }, () =>
     setTimeout(shutdown, DISCONNECT_GRACE_MS).unref(),
   );

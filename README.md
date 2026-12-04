@@ -610,6 +610,10 @@ A catalog that pins a version needs 2.7.0 or later, such as `npx -y @pasympa/dis
 - **`Missing Access` or `Missing Permissions`.** The bot cannot see the channel, or the target role or member sits above the bot's highest role. Check overwrites with `discord_get_channel_permissions`.
 - **Finding IDs.** Enable **Developer Mode** in Discord (Settings, Advanced), then right-click a server, channel or user and choose **Copy ID**.
 
+## Related projects
+
+- [Discord MCP by Orygn](https://github.com/OrygnsCode/discord-mcp) is another MCP server for Discord. A risky action needs a confirmation tied to that exact action, and structural changes can be undone. It also runs hosted as [Orygn](https://gg.orygn.tech): you connect Claude or ChatGPT and sign in with Discord, with no bot of your own to run.
+
 ## Contributing
 
 Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers the module layout, the tool definition quality bar and the release flow. Report vulnerabilities as described in [SECURITY.md](SECURITY.md).

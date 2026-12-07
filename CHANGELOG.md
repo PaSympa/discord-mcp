@@ -1,10 +1,10 @@
 # Changelog
 
-## [Unreleased]
+## [2.7.1] - 2026-12-07
 
 ### Security
 
-- `ws` 8.23.1, which discord.js uses for its connection to Discord, fixes [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr), a memory exhaustion through unbounded pong replies. The Docker image and the Claude Desktop bundle are built from this lockfile. An npm install resolves `ws` on its own and already gets the fix. `npm audit --omit=dev` reports no vulnerability
+- `ws` 8.23.1, which discord.js uses for its connection to Discord, fixes [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr), a memory exhaustion through unbounded pong replies. The Docker image and the Claude Desktop bundle are built from this lockfile. A fresh npm install resolves `ws` on its own and already gets the fix. An existing install or the npx cache keeps its older `ws` until it is reinstalled. `npm audit --omit=dev` reports no vulnerability
 
 ## [2.7.0] - 2026-12-01
 

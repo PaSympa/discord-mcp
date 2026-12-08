@@ -13,7 +13,7 @@ import type { AddressInfo } from "net";
 import { join } from "path";
 import { PassThrough, finished } from "stream";
 import type { Server as McpServer } from "@modelcontextprotocol/server";
-import { SettingError } from "./cli.js";
+import { SettingError, selectTransport } from "./cli.js";
 import { discord } from "./client.js";
 
 const pkg = JSON.parse(readFileSync(join(__dirname, "..", "package.json"), "utf-8"));
@@ -26,17 +26,6 @@ const SHUTDOWN_GRACE_MS = 5_000;
 const DISCONNECT_GRACE_MS = 5_000;
 
 let httpServer: Server | undefined;
-
-/** Reads DISCORD_MCP_TRANSPORT, trimmed and case-insensitive. Unset or empty means stdio. */
-function selectTransport(): "stdio" | "http" {
-  const raw = process.env.DISCORD_MCP_TRANSPORT?.trim() ?? "";
-  const value = raw.toLowerCase();
-  if (value === "" || value === "stdio") return "stdio";
-  if (value === "http") return "http";
-  throw new SettingError(
-    `Invalid DISCORD_MCP_TRANSPORT: "${raw}". Accepted: stdio (the default) or http.`,
-  );
-}
 
 async function main() {
   // Imported here: the settings it reads when it loads throw into the catch below, not uncaught.

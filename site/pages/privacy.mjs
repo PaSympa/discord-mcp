@@ -13,6 +13,7 @@ export function renderPrivacy(site) {
   <li>It connects to Discord with your own bot token. Discord data reaches your assistant only when it calls a tool.</li>
   <li>It sends nothing to the maintainer. It has no telemetry, no analytics, no crash reports and no account.</li>
   <li>It writes nothing to disk. Its memory cache of servers, channels and members follows Discord's updates and is gone when it stops.</li>
+  <li>It reads a file from disk only inside the folders you list in ${config("DISCORD_UPLOAD_DIRS")}, when a send tool names it, to upload it to Discord.</li>
   <li>What a tool returns goes to your AI client, and from there to the client's model provider.</li>
 </ul>`,
   });

@@ -45,7 +45,7 @@ export function renderTroubleshooting(site) {
     if (JSON.stringify(t.definition.inputSchema.properties.attachments) !== JSON.stringify(files))
       throw new Error(`${t.name} takes attachments with other limits than ${upload[0].name}.`);
   // The per-call total is a refine the JSON schema does not carry: only the description states it.
-  const total = files.items.properties.data.maxLength;
+  const total = files.items.anyOf.find((v) => v.properties.data).properties.data.maxLength;
   if (!files.description.includes(`at most ${total} base64 characters`))
     throw new Error(`The attachments description no longer caps a call at ${total} characters.`);
   const item = (id, title, body) =>
@@ -115,7 +115,7 @@ export function renderTroubleshooting(site) {
       item(
         "attach-files",
         "A message with files fails",
-        tpl`${said(`The bot lacks the Attach Files permission in #general (123456789012345678). ${QUOTES.attachFiles}`)}<p>${list(upload.map((t) => chip(t.name)))} take files in <code>attachments</code>. The tools that send as the bot check Attach Files before the upload. Grant it on a role the bot holds or in the channel's overwrites. In a thread, the parent channel's permissions apply. A webhook needs no permission, so files sent through one need none either. The <a href="${UP}guide/#invite-the-bot">invite link</a> asks for it from 2.7.0. A bot invited with an older link may lack it.</p><p>One call takes up to ${files.maxItems} files and ${formatInt(total)} base64 characters in all, just under 1 MiB. A larger call is refused before anything reaches Discord.</p>`,
+        tpl`${said(`The bot lacks the Attach Files permission in #general (123456789012345678). ${QUOTES.attachFiles}`)}<p>${list(upload.map((t) => chip(t.name)))} take files in <code>attachments</code>. The tools that send as the bot check Attach Files before the upload. Grant it on a role the bot holds or in the channel's overwrites. In a thread, the parent channel's permissions apply. A webhook needs no permission, so files sent through one need none either. The <a href="${UP}guide/#invite-the-bot">invite link</a> asks for it from 2.7.0. A bot invited with an older link may lack it.</p><p>One call takes up to ${files.maxItems} files, just under 1 MiB in all: ${formatInt(total)} base64 characters, or ${formatInt((total / 4) * 3)} bytes with local files. A larger call is refused before anything reaches Discord.</p><p>A file given by <code>path</code> must sit inside a folder listed in <a href="${UP}configuration/#DISCORD_UPLOAD_DIRS"><code>DISCORD_UPLOAD_DIRS</code></a>. Outside them, missing, a folder or a link out, the answer is the same: <code>is not a file inside DISCORD_UPLOAD_DIRS</code>. When a listed folder sits behind a link, such as <code>/tmp</code>, which is <code>/private/tmp</code> on macOS, spell paths the way the folder is listed. Over HTTP, a path is also refused unless <a href="${UP}configuration/#DISCORD_UPLOAD_OVER_HTTP"><code>DISCORD_UPLOAD_OVER_HTTP</code></a> is <code>true</code>.</p>`,
       ),
       readmeItem(
         "read-message-history",

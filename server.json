@@ -72,6 +72,12 @@
           "default": "true"
         },
         {
+          "name": "DISCORD_UPLOAD_DIRS",
+          "description": "Absolute directories the send tools may attach local files from, separated by : (; on Windows). Unset, a file path is refused, while base64 data still works. A relative entry or a filesystem root stops the server at startup. Whoever can write inside a listed folder can get a file from outside it sent. In Docker, mount the directory and list its path inside the container.",
+          "format": "string",
+          "placeholder": "/home/me/discord-uploads"
+        },
+        {
           "name": "DISCORD_MCP_TRANSPORT",
           "description": "stdio, or http to serve Streamable HTTP on /mcp for remote clients such as the OpenAI Responses API, Codex or n8n. Any other value stops the server at startup.",
           "format": "string",
@@ -101,6 +107,12 @@
           "description": "Comma-separated hostnames, without port, accepted in the Host header of HTTP requests besides localhost, 127.0.0.1 and [::1], such as the public name a reverse proxy forwards.",
           "format": "string",
           "placeholder": "discord-mcp.example.com"
+        },
+        {
+          "name": "DISCORD_UPLOAD_OVER_HTTP",
+          "description": "Set to true to let HTTP clients attach local files from DISCORD_UPLOAD_DIRS. Off by default when DISCORD_MCP_TRANSPORT is http: every holder of the HTTP token could post those files. Any value other than true/false, 1/0, yes/no or on/off stops the server at startup.",
+          "format": "boolean",
+          "default": "false"
         }
       ]
     },
@@ -155,6 +167,12 @@
           "default": "true"
         },
         {
+          "name": "DISCORD_UPLOAD_DIRS",
+          "description": "Absolute directories the send tools may attach local files from, separated by : (; on Windows). Unset, a file path is refused, while base64 data still works. A relative entry or a filesystem root stops the server at startup. Whoever can write inside a listed folder can get a file from outside it sent. In Docker, mount the directory and list its path inside the container.",
+          "format": "string",
+          "placeholder": "/home/me/discord-uploads"
+        },
+        {
           "name": "DISCORD_MCP_TRANSPORT",
           "description": "stdio, or http to serve Streamable HTTP on /mcp for remote clients such as the OpenAI Responses API, Codex or n8n. Any other value stops the server at startup.",
           "format": "string",
@@ -184,6 +202,12 @@
           "description": "Comma-separated hostnames, without port, accepted in the Host header of HTTP requests besides localhost, 127.0.0.1 and [::1], such as the public name a reverse proxy forwards.",
           "format": "string",
           "placeholder": "discord-mcp.example.com"
+        },
+        {
+          "name": "DISCORD_UPLOAD_OVER_HTTP",
+          "description": "Set to true to let HTTP clients attach local files from DISCORD_UPLOAD_DIRS. Off by default when DISCORD_MCP_TRANSPORT is http: every holder of the HTTP token could post those files. Any value other than true/false, 1/0, yes/no or on/off stops the server at startup.",
+          "format": "boolean",
+          "default": "false"
         }
       ]
     }

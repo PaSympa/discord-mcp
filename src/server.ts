@@ -11,6 +11,7 @@ import { ensureConnected } from "./client.js";
 import { CONFIRM_TIMEOUT_MS, ConfirmationStop, Confirmations, confirmMode } from "./confirm.js";
 import { formatToolError } from "./errors.js";
 import { getAllDefinitions, handleTool, hasTool } from "./tools/index.js";
+import { checkUploadSettings } from "./uploads.js";
 
 // Served from main: replacing a file updates every client without a release, renaming it breaks them.
 const ASSETS = "https://raw.githubusercontent.com/PaSympa/discord-mcp/main/.github/assets";
@@ -32,6 +33,7 @@ function progressReporter(req: ServerContext["mcpReq"]): (progress: number, tota
 
 /** Read at startup, so that an invalid value stops the server in HTTP mode too. */
 const CONFIRM = confirmMode();
+checkUploadSettings();
 
 type Handler = (request: JSONRPCRequest, ctx: ServerContext) => Promise<Result>;
 

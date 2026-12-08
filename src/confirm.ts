@@ -8,7 +8,7 @@ import {
   type Result,
   type ServerContext,
 } from "@modelcontextprotocol/server";
-import { parseSwitch } from "./tools/index.js";
+import { parseSwitch } from "./cli.js";
 import type { ToolContext } from "./tools/types.js";
 
 /**

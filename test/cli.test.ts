@@ -237,6 +237,22 @@ test(
       [[], { DISCORD_MCP_TRANSPORT: "sse" }, 'Invalid DISCORD_MCP_TRANSPORT: "sse".'],
       [[], { DISCORD_MCP_READ_ONLY: "banana" }, 'Invalid DISCORD_MCP_READ_ONLY: "banana".'],
       [["stdio"], {}, SUPPORTED],
+      [
+        [],
+        { DISCORD_UPLOAD_DIRS: "uploads" },
+        'Invalid DISCORD_UPLOAD_DIRS: "uploads" is a relative path.',
+      ],
+      [
+        [],
+        {
+          DISCORD_MCP_TRANSPORT: "http",
+          DISCORD_MCP_HTTP_TOKEN: "a".repeat(64),
+          DISCORD_UPLOAD_DIRS: ".",
+        },
+        'Invalid DISCORD_UPLOAD_DIRS: "." is a relative path.',
+      ],
+      [[], { DISCORD_UPLOAD_OVER_HTTP: "maybe" }, 'Invalid DISCORD_UPLOAD_OVER_HTTP: "maybe".'],
+      [[], { DISCORD_UPLOAD_DIRS: "/" }, 'Invalid DISCORD_UPLOAD_DIRS: "/" is a filesystem root.'],
     ];
     await Promise.all(
       cases.map(async ([args, env, said]) => {

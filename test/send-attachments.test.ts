@@ -1,5 +1,8 @@
-import { test, mock, afterEach } from "node:test";
+import { test, mock, afterEach, after } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { AttachmentBuilder, PermissionFlagsBits, WebhookClient } from "discord.js";
 import { ZodError } from "zod";
 import { discord, restWithoutRetry } from "../src/client.js";
@@ -291,24 +294,27 @@ test("the seven send tools share one optional attachments list of up to 10 stric
     const attachments = schema.properties.attachments as {
       minItems: number;
       maxItems: number;
-      items: { required: string[]; additionalProperties: boolean };
+      items: { anyOf: { required: string[]; additionalProperties: boolean }[] };
     };
     assert.ok(!schema.required.includes("attachments"), tool);
     assert.equal(JSON.stringify(attachments), shared, `${tool} spreads the shared field`);
     assert.equal(attachments.minItems, 1);
     assert.equal(attachments.maxItems, 10);
-    assert.deepEqual(attachments.items.required, ["data", "filename"]);
-    assert.equal(attachments.items.additionalProperties, false);
+    assert.deepEqual(
+      attachments.items.anyOf.map((item) => item.required),
+      [["data", "filename"], ["path"]],
+    );
+    assert.ok(attachments.items.anyOf.every((item) => item.additionalProperties === false));
     assert.ok(!schema.required.includes("content"), `${tool}: content is optional`);
   }
 });
 
-test("toFiles decodes base64 into named files, with alt text and the spoiler prefix", () => {
-  const files = toFiles([
+test("toFiles decodes base64 into named files, with alt text and the spoiler prefix", async () => {
+  const files = (await toFiles([
     ...FILES,
     { data: HELLO, filename: "SPOILER_kept.png" },
     { data: HELLO, filename: "SPOILER_shown.png", spoiler: false },
-  ])!;
+  ]))!;
   assert.ok(files.every((f) => f instanceof AttachmentBuilder));
   assert.deepEqual(
     files.map((f) => [f.name, f.description, f.spoiler]),
@@ -320,7 +326,7 @@ test("toFiles decodes base64 into named files, with alt text and the spoiler pre
     ],
   );
   assert.equal(Buffer.from(files[0].attachment as Buffer).toString(), "hello");
-  assert.equal(toFiles(undefined), undefined);
+  assert.equal(await toFiles(undefined), undefined);
 });
 
 test("a bad attachment is refused at parse time, before any Discord call", async () => {
@@ -338,7 +344,10 @@ test("a bad attachment is refused at parse time, before any Discord call", async
     [{ data: `${HELLO}\n`, filename: "wrapped.txt" }],
     [{ data: HELLO }],
     [{ filename: "no-data.txt" }],
-    [{ path: "/etc/passwd", filename: "passwd" }],
+    [{ path: "relative/report.txt" }],
+    [{ path: "" }],
+    [{ path: resolve("report.txt"), filename: "dir/name.txt" }],
+    [{ path: resolve("report.txt"), bogus: 1 }],
     [{ url: "https://example.com/a.png", filename: "a.png" }],
     [{ data: HELLO, filename: "a.txt", path: "/etc/passwd" }],
     [{ data: HELLO, filename: "a.txt", url: "https://example.com/a.png" }],
@@ -354,6 +363,54 @@ test("a bad attachment is refused at parse time, before any Discord call", async
       JSON.stringify(attachments).slice(0, 80),
     );
   assert.equal(calls(), 0);
+});
+
+test("a refused item names the field at fault, or the two kinds of file when neither fits", async () => {
+  const cases: [object, string][] = [
+    [{ data: "not base64!", filename: "bad.txt" }, "attachments.0.data: Must be padded base64."],
+    [{ data: HELLO }, "attachments.0.filename: Invalid input: expected string, received undefined"],
+    [
+      { data: 5, filename: "a.txt" },
+      "attachments.0.data: Invalid input: expected string, received number",
+    ],
+    [
+      { data: HELLO, filename: "a.txt", spoiler: "yes" },
+      "attachments.0.spoiler: Invalid input: expected boolean, received string",
+    ],
+    [{ data: HELLO, filename: "a.txt", bogus: 1 }, 'attachments.0: Unrecognized key: "bogus"'],
+    [{ path: "relative/report.txt" }, "attachments.0.path: Must be an absolute path."],
+    [{ path: "/up/a\0b.txt" }, "attachments.0.path: A path has no NUL character."],
+    [{ path: `/${"a".repeat(4096)}` }, "attachments.0.path: Must be at most 4096 characters."],
+    [
+      { path: "/up/back\\slash.txt" },
+      "attachments.0.filename: The file's own name is not a valid file name: give a filename.",
+    ],
+    [
+      { path: "/up/line\nbreak.txt" },
+      "attachments.0.filename: The file's own name is not a valid file name: give a filename.",
+    ],
+    [
+      { path: "/up/.." },
+      "attachments.0.filename: The file's own name is not a valid file name: give a filename.",
+    ],
+    [
+      { path: "/up/a.txt", spoiler: "yes" },
+      "attachments.0.spoiler: Invalid input: expected boolean, received string",
+    ],
+    [
+      { filename: "no-data.txt" },
+      "attachments.0: Give base64 data and a filename, or the path of a local file.",
+    ],
+    [
+      { data: HELLO, filename: "a.txt", path: "/etc/passwd" },
+      "attachments.0: Give base64 data and a filename, or the path of a local file.",
+    ],
+  ];
+  for (const [item, said] of cases)
+    await assert.rejects(run("discord_send_message", { attachments: [item] }), (err: unknown) => {
+      assert.equal(formatToolError(err), `Invalid arguments. ${said}`);
+      return true;
+    });
 });
 
 test("files over the base64 cap are refused on every tool, before any Discord call", async () => {
@@ -568,4 +625,59 @@ test("a webhook sends files with no Attach Files check on the bot", async () => 
   const result = await run("discord_send_webhook_message", { attachments: FILES }, DENIED);
   assert.ok(!result.isError);
   assert.equal(payloads[0].files?.length, 2);
+});
+
+const uploadDir = mkdtempSync(join(tmpdir(), "discord-mcp-send-"));
+writeFileSync(join(uploadDir, "notes.txt"), "local notes");
+after(() => rmSync(uploadDir, { recursive: true, force: true }));
+
+/** Runs fn with DISCORD_UPLOAD_DIRS set to the test directory, then restores it. */
+async function withUploadDir<T>(fn: () => Promise<T>): Promise<T> {
+  const saved = process.env.DISCORD_UPLOAD_DIRS;
+  process.env.DISCORD_UPLOAD_DIRS = uploadDir;
+  try {
+    return await fn();
+  } finally {
+    if (saved === undefined) delete process.env.DISCORD_UPLOAD_DIRS;
+    else process.env.DISCORD_UPLOAD_DIRS = saved;
+  }
+}
+
+for (const tool of Object.keys(TOOLS)) {
+  test(`${tool} hands discord.js a local file's bytes, next to base64 data`, async () => {
+    const { payloads } = stubDiscord();
+    const attachments = [{ path: join(uploadDir, "notes.txt"), description: "Notes" }, FILES[0]];
+    const result = await withUploadDir(() => run(tool, { attachments }));
+    assert.match(textOf(result), /\. 2 files attached\.$/);
+    const files = payloads[0].files!;
+    assert.deepEqual(
+      files.map((f) => [f.name, f.description]),
+      [
+        ["notes.txt", "Notes"],
+        ["report.txt", null],
+      ],
+    );
+    const content = files[0].attachment;
+    assert.ok(Buffer.isBuffer(content), "the bytes, not the path");
+    assert.equal(content.toString(), "local notes");
+  });
+}
+
+test("a refused path posts nothing, with the same answer on every tool", async () => {
+  const { payloads } = stubDiscord();
+  const paths = [
+    join(tmpdir(), "discord-mcp-not-there", "a.txt"),
+    resolve("package.json"),
+    join(uploadDir, "missing.txt"),
+    uploadDir,
+  ];
+  await withUploadDir(async () => {
+    for (const tool of Object.keys(TOOLS))
+      for (const path of paths)
+        await assert.rejects(run(tool, { attachments: [{ path }] }), (err: Error) => {
+          assert.equal(err.message, `"${path}" is not a file inside DISCORD_UPLOAD_DIRS.`, tool);
+          return true;
+        });
+  });
+  assert.equal(payloads.length, 0, "nothing may be sent");
 });

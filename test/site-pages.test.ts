@@ -1532,6 +1532,7 @@ const srcText = () =>
     "index.ts",
     "tools/index.ts",
     "tools/discovery.ts",
+    "uploads.ts",
   ]
     .map((file) => readFileSync(join(__dirname, "..", "src", file), "utf8"))
     .join("\n");

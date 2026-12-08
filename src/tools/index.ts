@@ -8,7 +8,7 @@
  * 3. Import and add it to `allToolsets` below (the key is its `DISCORD_MCP_TOOLSETS` name)
  */
 
-import { SettingError, commandLine } from "../cli.js";
+import { SettingError, commandLine, parseSwitch } from "../cli.js";
 import type { ToolModule, ToolDefinition, ToolHandler, ToolResult, ToolContext } from "./types.js";
 
 import discovery from "./discovery.js";
@@ -83,26 +83,6 @@ export function selectModules(): ToolModule[] {
     );
   }
   return names.map((n) => allToolsets[n]);
-}
-
-const SWITCH_ON = ["true", "1", "yes", "on"];
-const SWITCH_OFF = ["false", "0", "no", "off"];
-
-/**
- * Parses the value of the on/off variable `name` (trimmed, case-insensitive). Unset or
- * empty gives `unset`. Unlike the lenient intent flags in client.ts, any other value
- * throws at startup: a typo must not silently pick the less safe setting.
- */
-export function parseSwitch(name: string, value: string | undefined, unset: boolean): boolean {
-  const raw = value?.trim() ?? "";
-  const normalized = raw.toLowerCase();
-  if (normalized === "") return unset;
-  if (SWITCH_ON.includes(normalized)) return true;
-  if (SWITCH_OFF.includes(normalized)) return false;
-  throw new SettingError(
-    `Invalid ${name}: "${raw}". ` +
-      `Accepted: ${SWITCH_ON.join(", ")} to enable it; ${SWITCH_OFF.join(", ")} to disable it.`,
-  );
 }
 
 /**

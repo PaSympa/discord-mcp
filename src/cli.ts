@@ -10,6 +10,37 @@ export interface CommandLine {
 /** An invalid startup setting. The entry point prints its message alone, without a stack trace. */
 export class SettingError extends Error {}
 
+const SWITCH_ON = ["true", "1", "yes", "on"];
+const SWITCH_OFF = ["false", "0", "no", "off"];
+
+/**
+ * Parses the value of the on/off variable `name` (trimmed, case-insensitive). Unset or
+ * empty gives `unset`. Unlike the lenient intent flags in client.ts, any other value
+ * throws at startup: a typo must not silently pick the less safe setting.
+ */
+export function parseSwitch(name: string, value: string | undefined, unset: boolean): boolean {
+  const raw = value?.trim() ?? "";
+  const normalized = raw.toLowerCase();
+  if (normalized === "") return unset;
+  if (SWITCH_ON.includes(normalized)) return true;
+  if (SWITCH_OFF.includes(normalized)) return false;
+  throw new SettingError(
+    `Invalid ${name}: "${raw}". ` +
+      `Accepted: ${SWITCH_ON.join(", ")} to enable it; ${SWITCH_OFF.join(", ")} to disable it.`,
+  );
+}
+
+/** Reads DISCORD_MCP_TRANSPORT, trimmed and case-insensitive. Unset or empty means stdio. */
+export function selectTransport(): "stdio" | "http" {
+  const raw = process.env.DISCORD_MCP_TRANSPORT?.trim() ?? "";
+  const value = raw.toLowerCase();
+  if (value === "" || value === "stdio") return "stdio";
+  if (value === "http") return "http";
+  throw new SettingError(
+    `Invalid DISCORD_MCP_TRANSPORT: "${raw}". Accepted: stdio (the default) or http.`,
+  );
+}
+
 const SUPPORTED = "Supported options: --toolsets <list>, --read-only, --help.";
 
 export const USAGE = `Usage: discord-mcp [options]

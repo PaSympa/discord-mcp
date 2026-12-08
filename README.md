@@ -80,13 +80,13 @@ You can also install it once with `npm i -g @pasympa/discord-mcp`, which adds a 
 
 ## Expose only what you need
 
-The full set of 108 tools costs about 44k tokens of context when a client loads them all. Most assistants need a fraction of it: set `DISCORD_MCP_TOOLSETS` to the toolsets you want.
+The full set of 108 tools costs about 45k tokens of context when a client loads them all. Most assistants need a fraction of it: set `DISCORD_MCP_TOOLSETS` to the toolsets you want.
 
 | Profile              | `DISCORD_MCP_TOOLSETS`                           | Tools | Context     |
 | -------------------- | ------------------------------------------------ | ----- | ----------- |
-| Everything (default) | unset                                            | 108   | ~44k tokens |
-| Chat assistant       | `discovery,messages`                             | 27    | ~14k tokens |
-| Community manager    | `discovery,messages,forums,scheduled_events`     | 44    | ~21k tokens |
+| Everything (default) | unset                                            | 108   | ~45k tokens |
+| Chat assistant       | `discovery,messages`                             | 27    | ~15k tokens |
+| Community manager    | `discovery,messages,forums,scheduled_events`     | 44    | ~22k tokens |
 | Moderator            | `discovery,members,moderation,roles,permissions` | 34    | ~12k tokens |
 | Audit and stats      | `discovery,stats,moderation`                     | 6     | ~2k tokens  |
 
@@ -109,6 +109,7 @@ Set `DISCORD_MCP_READ_ONLY=true` to keep only the 37 tools annotated `readOnlyHi
 - **Stay in your servers.** `DISCORD_ALLOWED_GUILDS` restricts every call to the guilds you list, whether the target is addressed by guild, channel, thread, webhook or invite. The DM tools refuse a user who is not a member of any listed guild, even to edit, delete or read a DM sent before the user left.
 - **Clear annotations.** Every tool declares `readOnlyHint`, and every write tool declares `destructiveHint`, so clients can approve reads automatically and ask before destructive calls.
 - **Read-only mode.** With `DISCORD_MCP_READ_ONLY=true`, the server lists only the tools that declare `readOnlyHint: true`. A call to any other tool fails as an unknown tool. Two reads stay sensitive. `discord_list_webhooks` returns webhook tokens, and a token lets anyone post through its webhook without this server. `discord_read_dms` reads the bot's direct messages with a user. To hide both, leave `webhooks` and `dm` out of `DISCORD_MCP_TOOLSETS`.
+- **Local files only from folders you list.** The send tools attach a file by `path` only inside the folders in `DISCORD_UPLOAD_DIRS`, and refuse every path while it is unset. A path outside them, missing, a folder or a link out gets the same refusal, so a caller cannot probe the disk. List only folders meant for sharing: whoever drives the tools, a prompt injection included, can post any file in them. Whoever can write inside a listed folder can make the server send a file from outside it, through a hard link or a folder swapped during the call. List only folders that untrusted processes cannot write to. The no-follow open is POSIX only.
 - **Keep the token out of files.** Prefer your client's secret prompt (the VS Code button asks for the token) over a config file you might commit.
 
 ## Clients
@@ -226,6 +227,8 @@ Open **MCP Servers**, then **Configure**, and add the config from [Quick start](
 }
 ```
 
+To attach local files by `path`, remember that paths are the container's. Mount the folder, such as `-v /home/me/discord-uploads:/uploads:ro` before the image name, then pass `-e DISCORD_UPLOAD_DIRS` with the value `/uploads`. The image runs as user 1001, which must be able to read the files.
+
 </details>
 
 <details>
@@ -340,6 +343,7 @@ When n8n runs in Docker, `127.0.0.1` is the n8n container itself. Run the server
 - **HTTPS.** The server speaks plain HTTP. To reach it from another machine, put it behind a reverse proxy or a tunnel that terminates TLS. Never publish the port on the Internet: the token would travel in clear text.
 - **Allowed hosts.** A request needs a `Host` of `localhost`, `127.0.0.1`, `[::1]` or a name in `DISCORD_MCP_HTTP_ALLOWED_HOSTS`. Any request with an `Origin` header is refused, so a web page cannot reach the server, even through DNS rebinding. nginx forwards its upstream address by default, which passes. Caddy forwards the public hostname: list it.
 - **Stateless.** Each POST to `/mcp` stands alone, and GET and DELETE answer `405`. If a client drops the connection during a call, the Discord action still completes, so a retry can repeat a write.
+- **Local files.** Over HTTP, a file `path` is refused even with `DISCORD_UPLOAD_DIRS` set. Every holder of the token could otherwise post any file in those folders to Discord. Set `DISCORD_UPLOAD_OVER_HTTP=true` to allow it. Base64 `data` works either way.
 
 ## Configuration
 
@@ -352,11 +356,13 @@ When n8n runs in Docker, `127.0.0.1` is the n8n container itself. Run the server
 | `DISCORD_ALLOWED_GUILDS`         | all         | Comma-separated guild IDs the server may act on. Calls that target any other guild are rejected, whether addressed by guild ID, channel ID, thread ID, webhook or invite code. The DM tools refuse a user who is not a member of any listed guild. |
 | `DISCORD_MESSAGE_CONTENT`        | `true`      | Set to `false` to stop requesting the Message Content privileged intent at connect time.                                                                                                                                                           |
 | `DISCORD_GUILD_MEMBERS`          | `true`      | Set to `false` to stop requesting the Server Members privileged intent at connect time.                                                                                                                                                            |
+| `DISCORD_UPLOAD_DIRS`            | none        | Absolute folders the send tools may attach local files from, by `path`, separated by `:` (`;` on Windows). Unset, a `path` is refused, while base64 `data` still works. A relative entry or a root stops the server at startup.                    |
 | `DISCORD_MCP_TRANSPORT`          | `stdio`     | `stdio`, or `http` to serve Streamable HTTP (see [Remote clients over HTTP](#remote-clients-over-http)). Any other value stops the server at startup.                                                                                              |
 | `DISCORD_MCP_HTTP_TOKEN`         | none        | **Required in http mode.** Bearer token every request must carry: at least 32 characters from the RFC 6750 b64token alphabet (letters, digits, `-._~+/`, trailing `=`), different from `DISCORD_TOKEN`.                                            |
 | `DISCORD_MCP_HTTP_HOST`          | `127.0.0.1` | Address to listen on in http mode.                                                                                                                                                                                                                 |
 | `DISCORD_MCP_HTTP_PORT`          | `3000`      | Port to listen on in http mode.                                                                                                                                                                                                                    |
 | `DISCORD_MCP_HTTP_ALLOWED_HOSTS` | none        | Comma-separated hostnames, without port, accepted in the `Host` header besides `localhost`, `127.0.0.1` and `[::1]`, such as the public name a reverse proxy forwards.                                                                             |
+| `DISCORD_UPLOAD_OVER_HTTP`       | `false`     | Set to `true` to let HTTP clients attach files from `DISCORD_UPLOAD_DIRS` (see [Security over HTTP](#security-over-http)). Accepts true/false, 1/0, yes/no or on/off; any other value stops the server at startup.                                 |
 
 The intent flags only change what the bot requests when it connects. Requesting a privileged intent that is not enabled in the Developer Portal closes the connection with code `4014`; set the flag to `false` to connect anyway. What the tools can read is governed by the portal toggles: every message is fetched over the REST API, which Discord gates on the portal setting alone. With Message Content off in the portal, message bodies come back empty (`content`, `embeds`, `attachments`), except the bot's own messages, DMs and messages that mention the bot; with Server Members off, member listing fails.
 

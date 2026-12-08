@@ -75,7 +75,7 @@ async function createPostWithFiles(
 ): Promise<APIThreadChannel> {
   const { body, files } = await MessagePayload.create(forum.threads as unknown as MessageTarget, {
     content: post.content || undefined,
-    files: toFiles(attachments),
+    files: await toFiles(attachments),
   })
     .resolveBody()
     .resolveFiles();
@@ -373,7 +373,7 @@ const tools = [
     handle: async ({ thread_id, content, attachments }) => {
       const thread = await getThreadChannel(thread_id);
       if (attachments) assertCanAttach(thread);
-      const upload = uploadOptions(attachments);
+      const upload = await uploadOptions(attachments);
       const sent = await thread.send({ content: content || undefined, ...upload });
       return {
         content: [

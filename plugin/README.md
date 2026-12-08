@@ -33,6 +33,7 @@ Settings:
 - Confirm destructive calls: ask you before a real call of the six tools that preview by default, when Claude Code supports the form. Turn it off for runs where no one can answer, such as `claude -p` without an `Elicitation` hook.
 - Allowed guilds: reject every call that targets a server ID you did not list, and every DM to a user who is not a member of any listed server.
 - Message Content and Server Members intents: turn them off if they are off in the Developer Portal.
+- Upload folders: let the send tools attach files from these folders by path, such as `/home/me/discord-uploads`. Empty refuses every path, while base64 files still work.
 
 If you already added discord-mcp with `claude mcp add`, remove that entry. Otherwise every tool loads twice.
 
@@ -50,7 +51,7 @@ If you already added discord-mcp with `claude mcp add`, remove that entry. Other
 
 ## Data and privacy
 
-The server runs on your machine. It connects to the Discord API with your bot's token and sends nothing to the maintainer: no telemetry, no analytics. It writes nothing to disk.
+The server runs on your machine. It connects to the Discord API with your bot's token and sends nothing to the maintainer: no telemetry, no analytics. It writes nothing to disk. It reads a file only inside the Upload folders you set, when a send tool names it.
 
 It also reaches two other places. At launch, `npx` downloads the pinned package from npm. A role icon, webhook avatar or event cover given by URL is downloaded from that URL, then uploaded to Discord. The plugin declares `discord.com`, `*.discord.gg` and `registry.npmjs.org` under `network.hosts`, but not the hosts of those URLs, since you choose them.
 

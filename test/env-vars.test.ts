@@ -86,6 +86,7 @@ const HTTP_ONLY = new Set([
   "DISCORD_MCP_HTTP_HOST",
   "DISCORD_MCP_HTTP_PORT",
   "DISCORD_MCP_HTTP_ALLOWED_HOSTS",
+  "DISCORD_UPLOAD_OVER_HTTP",
 ]);
 
 test("manifest.json maps every env var src/ reads except the HTTP-only ones, and only those", () => {

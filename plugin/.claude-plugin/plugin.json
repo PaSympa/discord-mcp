@@ -61,6 +61,12 @@
       "title": "Server Members intent",
       "description": "Request the Server Members privileged intent at connect time. Turn it off if the intent is disabled in the Developer Portal.",
       "default": true
+    },
+    "upload_dirs": {
+      "type": "string",
+      "title": "Upload folders",
+      "description": "Absolute folders the send tools may attach files from, by path, separated by : (; on Windows). Empty refuses file paths, while base64 files still work. A relative entry stops the server at startup.",
+      "default": ""
     }
   },
   "mcpServers": {
@@ -74,7 +80,8 @@
         "DISCORD_MCP_CONFIRM": "${user_config.confirm}",
         "DISCORD_ALLOWED_GUILDS": "${user_config.allowed_guilds}",
         "DISCORD_MESSAGE_CONTENT": "${user_config.message_content}",
-        "DISCORD_GUILD_MEMBERS": "${user_config.guild_members}"
+        "DISCORD_GUILD_MEMBERS": "${user_config.guild_members}",
+        "DISCORD_UPLOAD_DIRS": "${user_config.upload_dirs}"
       }
     }
   }

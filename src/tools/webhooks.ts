@@ -113,7 +113,7 @@ const tools = [
           );
         assertAllowedGuild(guildOfWebhook);
       }
-      const files = toFiles(attachments);
+      const files = await toFiles(attachments);
       // @discordjs/rest re-sends a request that timed out, upload included.
       const client = new WebhookClient(
         { id: webhook_id, token: webhook_token },

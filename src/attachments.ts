@@ -1,6 +1,8 @@
+import { basename, isAbsolute } from "node:path";
 import { AttachmentBuilder, SnowflakeUtil } from "discord.js";
 import { z } from "zod";
 import { plural, textUpTo } from "./tools/define.js";
+import { readUploadFile } from "./uploads.js";
 
 /**
  * File data one call may upload, all files together: one upload has to finish inside the
@@ -11,10 +13,26 @@ export const MAX_ATTACHMENT_BYTES = 1024 * 1024;
 /** The longest base64 that decodes to at most {@link MAX_ATTACHMENT_BYTES}, padded or not. */
 export const MAX_BASE64_LENGTH = Math.floor(MAX_ATTACHMENT_BYTES / 3) * 4;
 
+/** What {@link MAX_BASE64_LENGTH} decodes to: the bytes the files of one call hold together. */
+export const MAX_UPLOAD_BYTES = (MAX_BASE64_LENGTH / 4) * 3;
+
 /** Padded base64, without line breaks: the form `Buffer.from(data, "base64")` decodes exactly. */
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
-const attachmentInput = z.strictObject({
+const fileName = textUpTo(255)
+  .min(1)
+  .regex(/^[^\\/]+$/, "A file name has no directory.")
+  .refine((name) => !/\p{Cc}/u.test(name), "A file name has no control character.");
+
+const fileOptions = {
+  description: textUpTo(1024).optional().describe("Alt text (max 1024 characters)."),
+  spoiler: z
+    .boolean()
+    .optional()
+    .describe("true adds the SPOILER_ name prefix that hides the file, false removes it."),
+};
+
+const dataItem = z.strictObject({
   data: z
     .string()
     .min(1)
@@ -26,21 +44,28 @@ const attachmentInput = z.strictObject({
     .describe(
       `File content, base64-encoded (max ${MAX_BASE64_LENGTH} characters, just under 1 MiB).`,
     ),
-  filename: textUpTo(255)
-    .min(1)
-    .regex(/^[^\\/]+$/, "A file name has no directory.")
-    .refine((name) => !/\p{Cc}/u.test(name), "A file name has no control character.")
-    .describe("File name with its extension, such as report.pdf (max 255 characters)."),
-  description: textUpTo(1024).optional().describe("Alt text (max 1024 characters)."),
-  spoiler: z
-    .boolean()
-    .optional()
-    .describe("true adds the SPOILER_ name prefix that hides the file, false removes it."),
+  filename: fileName.describe(
+    "File name with its extension, such as report.pdf (max 255 characters).",
+  ),
+  ...fileOptions,
+});
+
+const pathItem = z.strictObject({
+  path: z
+    .string()
+    .refine((path) => isAbsolute(path), "Must be an absolute path.")
+    .describe("Absolute path of a file inside DISCORD_UPLOAD_DIRS."),
+  filename: fileName.optional().describe("Default: the file's own name."),
+  ...fileOptions,
+});
+
+const attachmentInput = z.union([dataItem, pathItem], {
+  error: "Give base64 data and a filename, or the path of a local file.",
 });
 
 /**
  * The `attachments` field of the send tools: spread into a tool's `z.object({...})` schema.
- * The total is checked on the base64 length, at parse time, before anything is decoded.
+ * The base64 total is checked on its length, at parse time, before anything is decoded.
  */
 export const attachmentsShape = {
   attachments: z
@@ -48,12 +73,14 @@ export const attachmentsShape = {
     .min(1)
     .max(10, "Discord allows a maximum of 10 attachments per message.")
     .refine(
-      (files) => files.reduce((sum, file) => sum + file.data.length, 0) <= MAX_BASE64_LENGTH,
+      (files) =>
+        files.reduce((sum, file) => sum + ("data" in file ? file.data.length : 0), 0) <=
+        MAX_BASE64_LENGTH,
       `The files must total at most ${MAX_BASE64_LENGTH} base64 characters, just under 1 MiB.`,
     )
     .optional()
     .describe(
-      `Files to attach, up to 10, each as base64 data and a file name. All files together: at most ${MAX_BASE64_LENGTH} base64 characters, just under 1 MiB. Needs the Attach Files permission, except through a webhook.`,
+      `Files to attach, up to 10, each as base64 data and a file name, or as a local file path. All files together: just under 1 MiB, at most ${MAX_BASE64_LENGTH} base64 characters. Needs the Attach Files permission, except through a webhook.`,
     ),
 } as const;
 
@@ -68,16 +95,34 @@ export function hasMessageBody(args: {
   return Boolean(args.content || args.embeds?.length || args.attachments?.length);
 }
 
-/** The discord.js files for validated attachments, or `undefined` when there are none. */
-export function toFiles(
+/**
+ * The discord.js files for validated attachments, or `undefined` when there are none. Local
+ * files are read in order, each within what the base64 files and the files before it left
+ * of {@link MAX_UPLOAD_BYTES}.
+ */
+export async function toFiles(
   attachments: readonly AttachmentInput[] | undefined,
-): AttachmentBuilder[] | undefined {
-  return attachments?.map(({ data, filename, description, spoiler }) => {
-    const file = new AttachmentBuilder(Buffer.from(data, "base64"), { name: filename });
-    if (description) file.setDescription(description);
-    if (spoiler !== undefined) file.setSpoiler(spoiler);
-    return file;
-  });
+): Promise<AttachmentBuilder[] | undefined> {
+  if (!attachments) return undefined;
+  let left = attachments.reduce(
+    (sum, item) => sum - ("data" in item ? Buffer.byteLength(item.data, "base64") : 0),
+    MAX_UPLOAD_BYTES,
+  );
+  const files: AttachmentBuilder[] = [];
+  for (const item of attachments) {
+    let file: AttachmentBuilder;
+    if ("data" in item) {
+      file = new AttachmentBuilder(Buffer.from(item.data, "base64"), { name: item.filename });
+    } else {
+      const content = await readUploadFile(item.path, left);
+      left -= content.length;
+      file = new AttachmentBuilder(content, { name: item.filename ?? basename(item.path) });
+    }
+    if (item.description) file.setDescription(item.description);
+    if (item.spoiler !== undefined) file.setSpoiler(item.spoiler);
+    files.push(file);
+  }
+  return files;
 }
 
 /**
@@ -85,8 +130,8 @@ export function toFiles(
  * request that timed out, upload included; with a nonce it enforces, Discord answers the
  * repeat with the message already posted instead of posting it again.
  */
-export function uploadOptions(attachments: readonly AttachmentInput[] | undefined) {
-  const files = toFiles(attachments);
+export async function uploadOptions(attachments: readonly AttachmentInput[] | undefined) {
+  const files = await toFiles(attachments);
   return files && { files, nonce: SnowflakeUtil.generate().toString(), enforceNonce: true };
 }
 

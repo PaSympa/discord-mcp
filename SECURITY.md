@@ -23,5 +23,17 @@ By default the server speaks MCP over stdio and opens no port. `DISCORD_MCP_TRAN
 - The server listens on `127.0.0.1:3000` by default, which accepts connections from this machine only.
 - A request needs a `Host` of `localhost`, `127.0.0.1`, `[::1]` or a name in `DISCORD_MCP_HTTP_ALLOWED_HOSTS`. Any request with an `Origin` header is refused, so a web page cannot reach the server, even through DNS rebinding.
 - The token is static: there is no OAuth. The server speaks plain HTTP. Never publish the port on the Internet. To reach it from another machine, put it behind a reverse proxy or a tunnel that terminates TLS.
+- A local file `path` is refused, even with `DISCORD_UPLOAD_DIRS` set, unless `DISCORD_UPLOAD_OVER_HTTP=true`. Every holder of the token could otherwise post the files in those folders to Discord.
 
 Details: [Security over HTTP](https://github.com/PaSympa/discord-mcp#security-over-http) in the README.
+
+## Local Files
+
+By default the server reads no file from disk. `DISCORD_UPLOAD_DIRS` lists the folders the send tools may attach files from, by `path`.
+
+- A relative entry stops the server at startup: it would resolve against the folder the client starts the server in.
+- A path is checked as written against the folders before any disk access, then again once links are resolved. A link out of the folders is refused.
+- Missing, outside, a folder or a link out: every refusal reads the same, so a caller cannot probe the disk.
+- The file is opened without following a link and read through that one descriptor. A file swapped after the check is not the one sent.
+- The files of one call hold just under 1 MiB together. A larger file is refused before it is read.
+- List only folders meant for sharing. Whoever drives the tools, a prompt injection included, can post any file in them.

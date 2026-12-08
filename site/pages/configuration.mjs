@@ -68,7 +68,9 @@ function variable(site, v, local, option) {
 export function renderConfiguration(site) {
   const { variables, notes, options } = site.config;
   const local = new Set([...variables.map((v) => v.name), "command-line-options"]);
-  const http = variables.filter((v) => /^DISCORD_MCP_(TRANSPORT|HTTP_)/.test(v.name));
+  const http = variables.filter((v) =>
+    /^DISCORD_MCP_(TRANSPORT|HTTP_)|^DISCORD_UPLOAD_OVER_HTTP$/.test(v.name),
+  );
   const main = variables.filter((v) => !http.includes(v));
   const optionOf = (v) => options.list.find((o) => o.overrides === v.name);
   const term = (code, lang, title, what) =>
@@ -77,7 +79,7 @@ export function renderConfiguration(site) {
   const vars = docSection({
     id: "variables",
     title: "Environment variables",
-    intro: tpl`<p>The server reads its settings from environment variables when it starts. Only <code>DISCORD_TOKEN</code> is required. An invalid toolset, read-only, confirmation, transport or HTTP value stops the server at startup, with a message that names the variable, rather than running with a setting you did not ask for.</p>`,
+    intro: tpl`<p>The server reads its settings from environment variables when it starts. Only <code>DISCORD_TOKEN</code> is required. An invalid toolset, read-only, confirmation, upload folder, transport or HTTP value stops the server at startup, with a message that names the variable, rather than running with a setting you did not ask for.</p>`,
     body: tpl`${main.map((v) => variable(site, v, local, optionOf(v)))}
 <div class="doc-callout" id="intent-flags" role="note">${notes.map((n) => tpl`<p>${md(site, n, UP, local)}</p>`)}</div>`,
   });

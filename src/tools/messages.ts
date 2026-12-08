@@ -489,7 +489,7 @@ const tools = [
     handle: async ({ channel_id, content, attachments }) => {
       const channel = await getTextChannel(channel_id);
       if (attachments) assertCanAttach(channel);
-      const upload = uploadOptions(attachments);
+      const upload = await uploadOptions(attachments);
       const sent = await channel.send({ content: content || undefined, ...upload });
       return {
         content: [
@@ -530,7 +530,7 @@ const tools = [
       const channel = await getTextChannel(channel_id);
       if (attachments) assertCanAttach(channel);
       const target = await channel.messages.fetch({ message: message_id, cache: false });
-      const upload = uploadOptions(attachments);
+      const upload = await uploadOptions(attachments);
       const sent = await target.reply({ content: content || undefined, ...upload });
       return {
         content: [
@@ -1016,7 +1016,7 @@ const tools = [
       const channel = await getTextChannel(channel_id);
       assertCanEmbed(channel);
       if (attachments) assertCanAttach(channel);
-      const upload = uploadOptions(attachments);
+      const upload = await uploadOptions(attachments);
       const sent = await channel.send({
         content: content || undefined,
         embeds: [buildEmbed(embedArgs)],
@@ -1090,7 +1090,7 @@ const tools = [
       assertCanEmbed(channel);
       if (attachments) assertCanAttach(channel);
       const built = embeds.map((e) => buildEmbed(e));
-      const upload = uploadOptions(attachments);
+      const upload = await uploadOptions(attachments);
       const sent = await channel.send({ content: content || undefined, embeds: built, ...upload });
       return {
         content: [

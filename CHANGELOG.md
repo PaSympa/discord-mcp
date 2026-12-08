@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- The seven tools that take `attachments` also take a local file, as `{ path, filename, description, spoiler }`. `path` is absolute, and `filename` defaults to the file's own name. It is off by default: `DISCORD_UPLOAD_DIRS` lists the folders files may come from, separated by `:` (`;` on Windows), and every path is refused while it is unset. A relative entry stops the server at startup. A listed folder that does not exist is named in the error. A path is checked as written before any disk access, then again with links resolved, so a link out of the folders is refused. A missing file, a path outside the folders, a folder and a link out all get the same answer, `"<path>" is not a file inside DISCORD_UPLOAD_DIRS.`, so a caller cannot probe the disk. The file is opened without following a link and read through that one descriptor, so a file swapped after the check is not the one sent. Base64 data and local files share the cap of just under 1 MiB per call, and a file over what is left is refused before it is read. In HTTP mode, a path is refused unless `DISCORD_UPLOAD_OVER_HTTP=true`, since every holder of the HTTP token could post those files. Base64 data works either way. The Claude Desktop bundle offers an Upload folder setting, and the plugin an Upload folders setting. In Docker, mount the folder and list its path inside the container. Contributed by [@cryhot](https://github.com/cryhot) in [#145](https://github.com/PaSympa/discord-mcp/pull/145), based on work by [@jrmelsha](https://github.com/jrmelsha) in [UserGeneratedLLC/discord-mcp](https://github.com/UserGeneratedLLC/discord-mcp)
+
 ### Changed
 
 - The README shows the Canopii trust score badge next to the Glama score

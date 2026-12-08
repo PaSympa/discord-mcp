@@ -36,21 +36,38 @@ function inputSchema(mod: ToolModule, tool: string): Schema {
 /** A schema and, for a nullable or union field, each of its alternatives. */
 const variants = (s: Schema) => [s, ...(s.anyOf ?? [])];
 
+/** The schema at `path`, taking a property from the first union alternative that has it. */
 function schemaAt(schema: Schema, path: (string | number)[]): Schema {
   return path.reduce<Schema>((node, key) => {
-    const next = typeof key === "number" ? node.items : node.properties?.[key];
+    const next =
+      typeof key === "number"
+        ? node.items
+        : variants(node)
+            .map((v) => v.properties?.[key])
+            .find(Boolean);
     assert.ok(next, `no schema at ${path.join(".")}`);
     return next;
   }, schema);
 }
 
-/** Builds args holding `value` at `path`, e.g. ["embeds", 0, "fields"] gives { embeds: [{ fields }] }. */
-function argsWith(path: (string | number)[], value: unknown): Record<string, unknown> {
+/**
+ * Builds args holding `value` at `path`, e.g. ["embeds", 0, "fields"] gives { embeds: [{ fields }] }.
+ * `siblings` go next to it, for a union item that only reports its own issues once it is recognized.
+ */
+function argsWith(
+  path: (string | number)[],
+  value: unknown,
+  siblings: object = {},
+): Record<string, unknown> {
   return path.reduceRight<unknown>(
-    (inner, key) => (typeof key === "number" ? [inner] : { [key]: inner }),
+    (inner, key, i) =>
+      typeof key === "number" ? [inner] : { ...(i === path.length - 1 && siblings), [key]: inner },
     value,
   ) as Record<string, unknown>;
 }
+
+/** A valid base64 file, so that an attachment item is read as one. */
+const ATTACHMENT = { data: "aGk=", filename: "a.txt" };
 
 /** Runs a handler on args that miss a required ID, so parsing always fails before any request. */
 async function issuesFor(mod: ToolModule, tool: string, args: Record<string, unknown>) {
@@ -126,18 +143,19 @@ for (const [mod, tool, path, max] of LIMITS) {
   const where = `${tool}.${path.join(".")}`;
   const isList = path.at(-1) === "fields";
   const sized = (n: number) => (isList ? Array.from({ length: n }, () => FIELD) : "x".repeat(n));
+  const siblings = path[0] === "attachments" ? ATTACHMENT : {};
 
   test(`${where} advertises and enforces its limit of ${max}`, async () => {
     const node = schemaAt(inputSchema(mod, tool), path);
     assert.ok(variants(node).some((v) => v[isList ? "maxItems" : "maxLength"] === max));
     assert.match(String(node.description), new RegExp(`(max|up to) ${max}\\b`, "i"));
 
-    const over = await issuesFor(mod, tool, argsWith(path, sized(max + 1)));
+    const over = await issuesFor(mod, tool, argsWith(path, sized(max + 1), siblings));
     assert.ok(
       over.some((i) => JSON.stringify(i.path) === JSON.stringify(path)),
       `${max + 1} must be refused at ${where}`,
     );
-    const at = await issuesFor(mod, tool, argsWith(path, sized(max)));
+    const at = await issuesFor(mod, tool, argsWith(path, sized(max), siblings));
     assert.ok(
       !at.some((i) => JSON.stringify(i.path) === JSON.stringify(path)),
       `${max} must be accepted at ${where}`,
@@ -252,6 +270,8 @@ function describedProperties(schema: Schema, path: string, out: [string, Schema,
   for (const [key, child] of Object.entries(schema.properties ?? {}))
     describedProperties(child, `${path}.${key}`, out);
   if (schema.items) describedProperties(schema.items, `${path}[]`, out);
+  for (const [i, alternative] of (schema.anyOf ?? []).entries())
+    describedProperties(alternative, `${path}|${i}`, out);
 }
 
 test("every limit a parameter's text announces is carried by its schema", () => {

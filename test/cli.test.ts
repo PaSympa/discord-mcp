@@ -252,6 +252,7 @@ test(
         'Invalid DISCORD_UPLOAD_DIRS: "." is a relative path.',
       ],
       [[], { DISCORD_UPLOAD_OVER_HTTP: "maybe" }, 'Invalid DISCORD_UPLOAD_OVER_HTTP: "maybe".'],
+      [[], { DISCORD_UPLOAD_DIRS: "/" }, 'Invalid DISCORD_UPLOAD_DIRS: "/" is a filesystem root.'],
     ];
     await Promise.all(
       cases.map(async ([args, env, said]) => {

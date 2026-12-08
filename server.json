@@ -73,7 +73,7 @@
         },
         {
           "name": "DISCORD_UPLOAD_DIRS",
-          "description": "Absolute directories the send tools may attach local files from, separated by : (; on Windows). Unset, a file path is refused, while base64 data still works. A relative entry stops the server at startup. In Docker, mount the directory and list its path inside the container.",
+          "description": "Absolute directories the send tools may attach local files from, separated by : (; on Windows). Unset, a file path is refused, while base64 data still works. A relative entry or a filesystem root stops the server at startup. Whoever can write inside a listed folder can get a file from outside it sent. In Docker, mount the directory and list its path inside the container.",
           "format": "string",
           "placeholder": "/home/me/discord-uploads"
         },
@@ -168,7 +168,7 @@
         },
         {
           "name": "DISCORD_UPLOAD_DIRS",
-          "description": "Absolute directories the send tools may attach local files from, separated by : (; on Windows). Unset, a file path is refused, while base64 data still works. A relative entry stops the server at startup. In Docker, mount the directory and list its path inside the container.",
+          "description": "Absolute directories the send tools may attach local files from, separated by : (; on Windows). Unset, a file path is refused, while base64 data still works. A relative entry or a filesystem root stops the server at startup. Whoever can write inside a listed folder can get a file from outside it sent. In Docker, mount the directory and list its path inside the container.",
           "format": "string",
           "placeholder": "/home/me/discord-uploads"
         },

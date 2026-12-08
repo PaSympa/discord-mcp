@@ -3,9 +3,9 @@
  * directories they may come from: a tool call must not post any file the server can read,
  * such as `.env` or an SSH key, to Discord.
  */
-import { constants } from "node:fs";
-import { open, realpath, stat, type FileHandle } from "node:fs/promises";
-import { delimiter, isAbsolute, relative, resolve, sep } from "node:path";
+import { constants, type BigIntStats } from "node:fs";
+import { lstat, open, realpath, stat, type FileHandle } from "node:fs/promises";
+import { delimiter, isAbsolute, parse, relative, resolve, sep } from "node:path";
 import { SettingError, parseSwitch, selectTransport } from "./cli.js";
 
 /**
@@ -23,6 +23,11 @@ export function uploadDirs(): string[] {
   if (relativeDir !== undefined)
     throw new SettingError(
       `Invalid DISCORD_UPLOAD_DIRS: "${relativeDir}" is a relative path. List absolute directories, separated by "${delimiter}".`,
+    );
+  const rootDir = dirs.find((dir) => resolve(dir) === parse(resolve(dir)).root);
+  if (rootDir !== undefined)
+    throw new SettingError(
+      `Invalid DISCORD_UPLOAD_DIRS: "${rootDir}" is a filesystem root. List the folders to share, not a whole disk.`,
     );
   return dirs.map((dir) => resolve(dir));
 }
@@ -50,12 +55,29 @@ async function realDir(dir: string): Promise<string> {
   throw new Error(`DISCORD_UPLOAD_DIRS lists "${dir}", which is not an existing directory.`);
 }
 
+/** The path as an error quotes it: whole up to 200 characters. */
+const shown = (path: string) => (path.length > 200 ? `${path.slice(0, 200)}...` : path);
+
 /** Missing, outside, a directory or a link out: one answer, so a caller cannot map the disk. */
 const notInside = (path: string) =>
-  new Error(`"${path}" is not a file inside DISCORD_UPLOAD_DIRS.`);
+  new Error(`"${shown(path)}" is not a file inside DISCORD_UPLOAD_DIRS.`);
 
-/** O_NONBLOCK: opening a FIFO must not wait for a writer. */
+/**
+ * O_NONBLOCK: opening a FIFO must not wait for a writer. Windows defines neither flag, so
+ * there the post-open check below is the only guard against a link swapped in.
+ */
 const OPEN_FLAGS = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
+
+/**
+ * Whether `real` still leads, through no link, to the file the descriptor holds. O_NOFOLLOW
+ * covers the last component only: a parent folder swapped for a link between realpath and
+ * open fails this check, unless it is swapped back in between.
+ */
+async function stillAt(real: string, opened: BigIntStats): Promise<boolean> {
+  if ((await realpath(real).catch(() => undefined)) !== real) return false;
+  const entry = await lstat(real, { bigint: true }).catch(() => undefined);
+  return entry?.dev === opened.dev && entry.ino === opened.ino;
+}
 
 /** Reads `size` bytes from the start of the file, fewer if it shrank since its fstat. */
 async function readUpTo(handle: FileHandle, size: number): Promise<Buffer> {
@@ -72,11 +94,13 @@ async function readUpTo(handle: FileHandle, size: number): Promise<Buffer> {
 /**
  * Reads the local file at the absolute `path`, at most `budget` bytes. The path is checked
  * as written before anything touches the disk, then again once links are resolved. The
- * file is then opened without following a link and only read through that descriptor, so
- * a file swapped after the check is not the one sent.
+ * file is then opened without following a link, checked to still sit at that real path,
+ * and only read through that descriptor, so a file swapped after the check is not sent.
+ * A process that can write inside a listed directory can still get an outside file sent,
+ * through a hard link or a folder swapped twice during the call.
  * @throws {Error} If local files are off, or refused over HTTP; if a listed directory that
- * holds the path does not exist; if the file is over `budget`; otherwise with the one
- * refusal of {@link notInside}.
+ * holds the path does not exist; if the file is over `budget` or empty; otherwise with the
+ * one refusal of {@link notInside}.
  */
 export async function readUploadFile(path: string, budget: number): Promise<Buffer> {
   const dirs = uploadDirs();
@@ -98,15 +122,19 @@ export async function readUploadFile(path: string, budget: number): Promise<Buff
   const handle = await open(real, OPEN_FLAGS).catch(() => undefined);
   if (!handle) throw notInside(path);
   try {
-    const info = await handle.stat().catch(() => undefined);
-    if (!info?.isFile()) throw notInside(path);
-    if (info.size > budget)
+    const info = await handle.stat({ bigint: true }).catch(() => undefined);
+    if (!info?.isFile() || !(await stillAt(real, info))) throw notInside(path);
+    const size = Number(info.size);
+    if (size > budget)
       throw new Error(
-        `"${path}" holds ${info.size} bytes, more than the ${budget} left for the files of this call, which hold just under 1 MiB together.`,
+        `"${shown(path)}" holds ${size} bytes, more than the ${budget} left for the files of this call, which hold just under 1 MiB together.`,
       );
-    return await readUpTo(handle, info.size).catch(() => {
+    const data = await readUpTo(handle, size).catch(() => {
       throw notInside(path);
     });
+    if (data.length === 0)
+      throw new Error(`"${shown(path)}" is empty: attach a file with content.`);
+    return data;
   } finally {
     await handle.close();
   }

@@ -2,13 +2,16 @@ import { test, mock, afterEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   promises as fsp,
+  realpathSync,
   renameSync,
   rmSync,
   symlinkSync,
   truncateSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -35,8 +38,15 @@ const secret = join(outside, "secret.txt");
 writeFileSync(secret, "outside secret");
 symlinkSync(secret, join(up, "link-out.txt"));
 symlinkSync(inside, join(up, "link-in.txt"));
+symlinkSync(outside, join(up, "dirlink"));
+/** A listed directory that is itself a link, built here so that Linux runs it too. */
+const linkedUp = join(root, "linked-up");
+symlinkSync(up, linkedUp);
 after(() => rmSync(root, { recursive: true, force: true }));
 afterEach(() => mock.restoreAll());
+
+/** chmod 000 cannot stop root, and Windows has no such mode. */
+const canLockFiles = process.platform !== "win32" && process.getuid?.() !== 0;
 
 const KEYS = ["DISCORD_UPLOAD_DIRS", "DISCORD_UPLOAD_OVER_HTTP", "DISCORD_MCP_TRANSPORT"] as const;
 type Env = Partial<Record<(typeof KEYS)[number], string>>;
@@ -91,6 +101,17 @@ test("DISCORD_UPLOAD_DIRS lists absolute directories separated like PATH, and re
       });
       assert.throws(checkUploadSettings, SettingError);
     });
+  for (const entry of process.platform === "win32" ? ["C:\\", "C:\\.."] : ["/", "//", "/.."])
+    await withEnv({ DISCORD_UPLOAD_DIRS: `${up}${delimiter}${entry}` }, () =>
+      assert.throws(uploadDirs, (err: Error) => {
+        assert.ok(err instanceof SettingError, entry);
+        assert.equal(
+          err.message,
+          `Invalid DISCORD_UPLOAD_DIRS: "${entry}" is a filesystem root. List the folders to share, not a whole disk.`,
+        );
+        return true;
+      }),
+    );
 });
 
 test("DISCORD_UPLOAD_OVER_HTTP is off unless set, and an invalid value is a startup error", async () => {
@@ -148,15 +169,22 @@ test("outside paths get the one refusal whether they exist or not, before any di
     `${up}/`,
     root,
   ];
+  const long = join(outside, "a".repeat(300));
   const calls = diskCalls();
   await withEnv(UP, async () => {
     for (const path of paths) await refusedWith(path, refusal(path));
+    await refusedWith(long, refusal(`${long.slice(0, 200)}...`));
   });
   assert.equal(calls(), 0, "an outside path must never reach the filesystem");
 });
 
-test("inside a listed directory, missing, a directory, a FIFO and a link out get the same refusal", async () => {
-  const paths = [join(up, "missing.txt"), join(up, "sub"), join(up, "link-out.txt")];
+test("inside a listed directory, missing, a directory, a FIFO and links out get the same refusal", async () => {
+  const paths = [
+    join(up, "missing.txt"),
+    join(up, "sub"),
+    join(up, "link-out.txt"),
+    join(up, "dirlink", "secret.txt"),
+  ];
   if (process.platform !== "win32") {
     const fifo = join(up, "fifo");
     execFileSync("mkfifo", [fifo]);
@@ -164,6 +192,48 @@ test("inside a listed directory, missing, a directory, a FIFO and a link out get
   }
   await withEnv(UP, async () => {
     for (const path of paths) await refusedWith(path, refusal(path));
+  });
+});
+
+test(
+  "a file or a folder the server cannot read gets the same refusal",
+  { skip: !canLockFiles },
+  async () => {
+    const lockedFile = join(up, "locked.txt");
+    const lockedDir = join(up, "locked-dir");
+    writeFileSync(lockedFile, "locked");
+    mkdirSync(lockedDir);
+    writeFileSync(join(lockedDir, "a.txt"), "locked");
+    chmodSync(lockedFile, 0o000);
+    chmodSync(lockedDir, 0o000);
+    try {
+      await withEnv(UP, async () => {
+        for (const path of [lockedFile, join(lockedDir, "a.txt")])
+          await refusedWith(path, refusal(path));
+      });
+    } finally {
+      chmodSync(lockedFile, 0o644);
+      chmodSync(lockedDir, 0o755);
+    }
+  },
+);
+
+test("an empty file is refused, as empty base64 data is", async () => {
+  const empty = join(up, "empty.txt");
+  writeFileSync(empty, "");
+  await withEnv(UP, () => refusedWith(empty, `"${empty}" is empty: attach a file with content.`));
+});
+
+test("a listed directory behind a link takes paths spelled through that link only", async () => {
+  await withEnv({ DISCORD_UPLOAD_DIRS: linkedUp }, async () => {
+    const data = await readUploadFile(join(linkedUp, "inside.txt"), MAX_UPLOAD_BYTES);
+    assert.equal(data.toString(), "inside");
+    for (const path of [
+      inside,
+      join(linkedUp, "link-out.txt"),
+      join(linkedUp, "dirlink", "secret.txt"),
+    ])
+      await refusedWith(path, refusal(path));
   });
 });
 
@@ -184,31 +254,106 @@ test("a link swapped in after the path check is not followed when the file is op
   const file = join(up, "swapped-before-open.txt");
   writeFileSync(file, "inside");
   const realpath = fsp.realpath;
+  let swapped = false;
   mock.method(fsp, "realpath", async (path: string) => {
     const real = await realpath(path);
-    if (path === file) {
+    if (path === file && !swapped) {
+      swapped = true;
       renameSync(file, `${file}.moved`);
       symlinkSync(secret, file);
     }
     return real;
   });
   await withEnv(UP, () => refusedWith(file, refusal(file)));
+  assert.ok(swapped);
 });
 
-test("a file swapped once opened cannot leak: the content comes from the descriptor", async () => {
-  const file = join(up, "swapped-after-open.txt");
+test("a parent folder swapped for a link between realpath and open is caught once opened", async () => {
+  const race = join(up, "race");
+  const outsideRace = join(outside, "race");
+  mkdirSync(race);
+  mkdirSync(outsideRace);
+  const file = join(race, "file.txt");
   writeFileSync(file, "inside");
+  writeFileSync(join(outsideRace, "file.txt"), "outside secret");
+  const realpath = fsp.realpath;
+  let swapped = false;
+  mock.method(fsp, "realpath", async (path: string) => {
+    const real = await realpath(path);
+    if (path === file && !swapped) {
+      swapped = true;
+      renameSync(race, `${race}-moved`);
+      symlinkSync(outsideRace, race);
+    }
+    return real;
+  });
+  await withEnv(UP, () => refusedWith(file, refusal(file)));
+  assert.ok(swapped);
+  assert.equal(await fsp.readFile(file, "utf8"), "outside secret", "the swap happened");
+});
+
+test("a parent folder swapped back before the post-open check still fails it on the file's identity", async () => {
+  const race = join(up, "race-back");
+  const outsideRace = join(outside, "race-back");
+  mkdirSync(race);
+  mkdirSync(outsideRace);
+  const file = join(race, "file.txt");
+  writeFileSync(file, "inside");
+  writeFileSync(join(outsideRace, "file.txt"), "outside secret");
+  const realFile = realpathSync(file);
+  const realpath = fsp.realpath;
+  let step = 0;
+  mock.method(fsp, "realpath", async (path: string) => {
+    if (step === 1 && path === realFile) {
+      step = 2;
+      unlinkSync(race);
+      renameSync(`${race}-moved`, race);
+    }
+    const real = await realpath(path);
+    if (step === 0 && path === file) {
+      step = 1;
+      renameSync(race, `${race}-moved`);
+      symlinkSync(outsideRace, race);
+    }
+    return real;
+  });
+  await withEnv(UP, () => refusedWith(file, refusal(file)));
+  assert.equal(step, 2, "swapped out, then back");
+});
+
+test("a file swapped once opened cannot leak: the descriptor's own file is refused or read", async () => {
+  const afterOpen = join(up, "swapped-after-open.txt");
+  writeFileSync(afterOpen, "inside");
   const open = fsp.open;
   mock.method(fsp, "open", async (path: string, flags: number) => {
     const handle = await open(path, flags);
-    renameSync(file, `${file}.moved`);
-    symlinkSync(secret, file);
+    renameSync(afterOpen, `${afterOpen}.moved`);
+    symlinkSync(secret, afterOpen);
     return handle;
   });
-  const data = await withEnv(UP, () => readUploadFile(file, MAX_UPLOAD_BYTES));
+  await withEnv(UP, () => refusedWith(afterOpen, refusal(afterOpen)));
+  mock.restoreAll();
+
+  const duringRead = join(up, "swapped-during-read.txt");
+  writeFileSync(duringRead, "inside");
+  const handle = await fsp.open(inside);
+  const proto = Object.getPrototypeOf(handle);
+  await handle.close();
+  const read = proto.read;
+  let swapped = false;
+  mock.method(proto, "read", function (this: unknown, ...args: unknown[]) {
+    if (!swapped) {
+      swapped = true;
+      renameSync(duringRead, `${duringRead}.moved`);
+      symlinkSync(secret, duringRead);
+    }
+    return read.apply(this, args);
+  });
+  const data = await withEnv(UP, () => readUploadFile(duringRead, MAX_UPLOAD_BYTES));
+  assert.ok(swapped);
   assert.ok(Buffer.isBuffer(data));
   assert.equal(data.toString(), "inside");
-  assert.equal(await fsp.readFile(file, "utf8"), "outside secret", "the swap happened");
+  assert.equal(await fsp.readFile(duringRead, "utf8"), "outside secret", "the swap happened");
 });
 
 test("a file over what is left of the budget is refused before a byte is read", async () => {

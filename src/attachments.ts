@@ -50,18 +50,41 @@ const dataItem = z.strictObject({
   ...fileOptions,
 });
 
-const pathItem = z.strictObject({
-  path: z
-    .string()
-    .refine((path) => isAbsolute(path), "Must be an absolute path.")
-    .describe("Absolute path of a file inside DISCORD_UPLOAD_DIRS."),
-  filename: fileName.optional().describe("Default: the file's own name."),
-  ...fileOptions,
-});
+const pathItem = z
+  .strictObject({
+    path: z
+      .string()
+      .max(4096, "Must be at most 4096 characters.")
+      .refine((path) => !path.includes("\0"), "A path has no NUL character.")
+      .refine((path) => isAbsolute(path), "Must be an absolute path.")
+      .describe("Absolute path of a file inside DISCORD_UPLOAD_DIRS."),
+    filename: fileName.optional().describe("Default: the file's own name."),
+    ...fileOptions,
+  })
+  .refine(
+    (item) => item.filename !== undefined || fileName.safeParse(basename(item.path)).success,
+    {
+      path: ["filename"],
+      message: "The file's own name is not a valid file name: give a filename.",
+      when: ({ issues }) => issues.length === 0,
+    },
+  );
 
-const attachmentInput = z.union([dataItem, pathItem], {
-  error: "Give base64 data and a filename, or the path of a local file.",
-});
+/**
+ * An item with `data` or with `path`, but not both, is parsed as that kind alone: a plain
+ * union would answer a bad base64 item with "Invalid input" instead of naming the field.
+ */
+const attachmentInput = z.preprocess(
+  (item, ctx) => {
+    if (typeof item !== "object" || item === null || "data" in item === "path" in item) return item;
+    const parsed = ("data" in item ? dataItem : pathItem).safeParse(item);
+    for (const issue of parsed.error?.issues ?? []) ctx.addIssue({ ...issue });
+    return item;
+  },
+  z.union([dataItem, pathItem], {
+    error: "Give base64 data and a filename, or the path of a local file.",
+  }),
+);
 
 /**
  * The `attachments` field of the send tools: spread into a tool's `z.object({...})` schema.

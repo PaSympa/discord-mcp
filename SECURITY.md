@@ -31,9 +31,11 @@ Details: [Security over HTTP](https://github.com/PaSympa/discord-mcp#security-ov
 
 By default the server reads no file from disk. `DISCORD_UPLOAD_DIRS` lists the folders the send tools may attach files from, by `path`.
 
-- A relative entry stops the server at startup: it would resolve against the folder the client starts the server in.
+- A relative entry or a filesystem root stops the server at startup. A relative entry would resolve against the folder the client starts the server in.
 - A path is checked as written against the folders before any disk access, then again once links are resolved. A link out of the folders is refused.
 - Missing, outside, a folder or a link out: every refusal reads the same, so a caller cannot probe the disk.
-- The file is opened without following a link and read through that one descriptor. A file swapped after the check is not the one sent.
-- The files of one call hold just under 1 MiB together. A larger file is refused before it is read.
+- The file is opened without following a link. The server then checks that its real path still leads to that same file, and reads it through that one descriptor. A file swapped after the check is not the one sent.
+- The no-follow open is POSIX only. Windows has no such flag, so there the post-open check is the only guard.
+- The files of one call hold just under 1 MiB together. A larger file is refused before it is read. An empty file is refused.
 - List only folders meant for sharing. Whoever drives the tools, a prompt injection included, can post any file in them.
+- **Limit.** Whoever can write inside a listed folder can make the server send a file from outside it. A hard link does it, and so can a folder swapped during the call. List only folders that untrusted processes cannot write to.

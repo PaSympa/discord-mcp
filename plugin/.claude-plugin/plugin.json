@@ -65,7 +65,7 @@
     "upload_dirs": {
       "type": "string",
       "title": "Upload folders",
-      "description": "Absolute folders the send tools may attach files from, by path, separated by : (; on Windows). Empty refuses file paths, while base64 files still work. A relative entry stops the server at startup.",
+      "description": "Absolute folders the send tools may attach files from, by path, separated by : (; on Windows). Empty refuses file paths, while base64 files still work. A relative entry or a filesystem root stops the server at startup.",
       "default": ""
     }
   },

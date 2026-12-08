@@ -2,8 +2,10 @@ import { after, before, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { request, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
@@ -526,6 +528,81 @@ test("a batch's progress notifications reach the client in the call's own SSE st
     }
   } finally {
     for (const m of mocks) m.mock.restore();
+  }
+});
+
+test("over HTTP a file path is refused unless DISCORD_UPLOAD_OVER_HTTP is true, and base64 is sent", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "discord-mcp-http-upload-"));
+  const file = join(dir, "notes.txt");
+  writeFileSync(file, "local notes");
+  const sent: { files?: { attachment: unknown }[] }[] = [];
+  const channel = {
+    id: "333333333333333333",
+    name: "chan",
+    guildId: "111111111111111111",
+    guild: { members: { me: null } },
+    isDMBased: () => false,
+    isTextBased: () => true,
+    send: async (options: (typeof sent)[number]) => {
+      sent.push(options);
+      return { id: "444444444444444444" };
+    },
+  };
+  const mocks = [
+    mock.method(discord, "isReady", () => true as never),
+    mock.method(discord.channels, "fetch", async () => channel as never),
+  ];
+  const keys = ["DISCORD_MCP_TRANSPORT", "DISCORD_UPLOAD_DIRS", "DISCORD_UPLOAD_OVER_HTTP"];
+  const saved = keys.map((key) => [key, process.env[key]] as const);
+  const sendMessage = async (attachment: object) => {
+    const reply = await send({
+      headers: { ...MCP_HEADERS, ...AUTH },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 9,
+        method: "tools/call",
+        params: {
+          name: "discord_send_message",
+          arguments: { channel_id: channel.id, attachments: [attachment] },
+        },
+      }),
+    });
+    assert.equal(reply.status, 200);
+    const data = reply.body.split("\n").find((line) => line.startsWith("data: "))!;
+    return JSON.parse(data.slice("data: ".length)).result as {
+      isError?: boolean;
+      content: { text: string }[];
+    };
+  };
+  try {
+    process.env.DISCORD_MCP_TRANSPORT = "http";
+    process.env.DISCORD_UPLOAD_DIRS = dir;
+    delete process.env.DISCORD_UPLOAD_OVER_HTTP;
+    const refused = await sendMessage({ path: file });
+    assert.equal(refused.isError, true);
+    assert.equal(
+      refused.content[0].text,
+      "❌ Error: Local files are refused over HTTP unless DISCORD_UPLOAD_OVER_HTTP is true: send the file as base64 data.",
+    );
+    assert.equal(sent.length, 0, "nothing may be sent");
+
+    const base64 = await sendMessage({
+      data: Buffer.from("hi").toString("base64"),
+      filename: "a.txt",
+    });
+    assert.ok(!base64.isError, base64.content[0].text);
+    assert.equal(String(sent[0].files?.[0].attachment), "hi");
+
+    process.env.DISCORD_UPLOAD_OVER_HTTP = "true";
+    const allowed = await sendMessage({ path: file });
+    assert.ok(!allowed.isError, allowed.content[0].text);
+    assert.equal(String(sent[1].files?.[0].attachment), "local notes");
+  } finally {
+    for (const [key, value] of saved)
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    for (const m of mocks) m.mock.restore();
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 

@@ -368,7 +368,31 @@ test("a bad attachment is refused at parse time, before any Discord call", async
 test("a refused item names the field at fault, or the two kinds of file when neither fits", async () => {
   const cases: [object, string][] = [
     [{ data: "not base64!", filename: "bad.txt" }, "attachments.0.data: Must be padded base64."],
+    [{ data: HELLO }, "attachments.0.filename: Invalid input: expected string, received undefined"],
+    [
+      { data: 5, filename: "a.txt" },
+      "attachments.0.data: Invalid input: expected string, received number",
+    ],
+    [
+      { data: HELLO, filename: "a.txt", spoiler: "yes" },
+      "attachments.0.spoiler: Invalid input: expected boolean, received string",
+    ],
+    [{ data: HELLO, filename: "a.txt", bogus: 1 }, 'attachments.0: Unrecognized key: "bogus"'],
     [{ path: "relative/report.txt" }, "attachments.0.path: Must be an absolute path."],
+    [{ path: "/up/a\0b.txt" }, "attachments.0.path: A path has no NUL character."],
+    [{ path: `/${"a".repeat(4096)}` }, "attachments.0.path: Must be at most 4096 characters."],
+    [
+      { path: "/up/back\\slash.txt" },
+      "attachments.0.filename: The file's own name is not a valid file name: give a filename.",
+    ],
+    [
+      { path: "/up/line\nbreak.txt" },
+      "attachments.0.filename: The file's own name is not a valid file name: give a filename.",
+    ],
+    [
+      { path: "/up/a.txt", spoiler: "yes" },
+      "attachments.0.spoiler: Invalid input: expected boolean, received string",
+    ],
     [
       { filename: "no-data.txt" },
       "attachments.0: Give base64 data and a filename, or the path of a local file.",

@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- The README shows the Canopii trust score badge next to the Glama score
+
 ## [2.7.1] - 2026-12-07
 
 ### Security

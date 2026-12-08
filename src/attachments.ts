@@ -1,4 +1,4 @@
-import { basename, isAbsolute } from "node:path";
+import { basename, isAbsolute, resolve } from "node:path";
 import { AttachmentBuilder, SnowflakeUtil } from "discord.js";
 import { z } from "zod";
 import { plural, textUpTo } from "./tools/define.js";
@@ -50,6 +50,9 @@ const dataItem = z.strictObject({
   ...fileOptions,
 });
 
+/** A local file's own name, from the resolved path: `/up/f.txt/.` names `f.txt`, not `.`. */
+const ownName = (path: string) => basename(resolve(path));
+
 const pathItem = z
   .strictObject({
     path: z
@@ -61,14 +64,11 @@ const pathItem = z
     filename: fileName.optional().describe("Default: the file's own name."),
     ...fileOptions,
   })
-  .refine(
-    (item) => item.filename !== undefined || fileName.safeParse(basename(item.path)).success,
-    {
-      path: ["filename"],
-      message: "The file's own name is not a valid file name: give a filename.",
-      when: ({ issues }) => issues.length === 0,
-    },
-  );
+  .refine((item) => item.filename !== undefined || fileName.safeParse(ownName(item.path)).success, {
+    path: ["filename"],
+    message: "The file's own name is not a valid file name: give a filename.",
+    when: ({ issues }) => issues.length === 0,
+  });
 
 /**
  * An item with `data` or with `path`, but not both, is parsed as that kind alone: a plain
@@ -139,7 +139,7 @@ export async function toFiles(
     } else {
       const content = await readUploadFile(item.path, left);
       left -= content.length;
-      file = new AttachmentBuilder(content, { name: item.filename ?? basename(item.path) });
+      file = new AttachmentBuilder(content, { name: item.filename ?? ownName(item.path) });
     }
     if (item.description) file.setDescription(item.description);
     if (item.spoiler !== undefined) file.setSpoiler(item.spoiler);

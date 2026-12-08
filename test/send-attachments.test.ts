@@ -390,6 +390,10 @@ test("a refused item names the field at fault, or the two kinds of file when nei
       "attachments.0.filename: The file's own name is not a valid file name: give a filename.",
     ],
     [
+      { path: "/up/.." },
+      "attachments.0.filename: The file's own name is not a valid file name: give a filename.",
+    ],
+    [
       { path: "/up/a.txt", spoiler: "yes" },
       "attachments.0.spoiler: Invalid input: expected boolean, received string",
     ],

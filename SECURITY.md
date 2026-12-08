@@ -29,7 +29,7 @@ Details: [Security over HTTP](https://github.com/PaSympa/discord-mcp#security-ov
 
 ## Local Files
 
-By default the server reads no file from disk. `DISCORD_UPLOAD_DIRS` lists the folders the send tools may attach files from, by `path`.
+By default the server attaches no file from disk. `DISCORD_UPLOAD_DIRS` lists the folders the send tools may attach files from, by `path`.
 
 - A relative entry or a filesystem root stops the server at startup. A relative entry would resolve against the folder the client starts the server in.
 - A path is checked as written against the folders before any disk access, then again once links are resolved. A link out of the folders is refused.

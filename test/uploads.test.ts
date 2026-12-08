@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
   chmodSync,
+  constants,
   mkdirSync,
   mkdtempSync,
   promises as fsp,
@@ -15,7 +16,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, join, parse } from "node:path";
 import { MAX_UPLOAD_BYTES, toFiles } from "../src/attachments.js";
 import { SettingError } from "../src/cli.js";
 import {
@@ -170,10 +171,16 @@ test("outside paths get the one refusal whether they exist or not, before any di
     root,
   ];
   const long = join(outside, "a".repeat(300));
+  const emoji = join(outside, "\u{1F600}".repeat(300));
   const calls = diskCalls();
   await withEnv(UP, async () => {
     for (const path of paths) await refusedWith(path, refusal(path));
     await refusedWith(long, refusal(`${long.slice(0, 200)}...`));
+    await assert.rejects(readUploadFile(emoji, MAX_UPLOAD_BYTES), (err: Error) => {
+      assert.equal(err.message, refusal(`${[...emoji].slice(0, 200).join("")}...`));
+      assert.ok(err.message.isWellFormed(), "no surrogate pair is split");
+      return true;
+    });
   });
   assert.equal(calls(), 0, "an outside path must never reach the filesystem");
 });
@@ -250,7 +257,56 @@ test("a listed directory that does not exist is named, and the other directories
   });
 });
 
-test("a link swapped in after the path check is not followed when the file is opened", async () => {
+test("a listed directory that is a link to the filesystem root is refused by name", async () => {
+  const toRoot = join(root, "to-root");
+  symlinkSync(parse(root).root, toRoot);
+  await withEnv({ DISCORD_UPLOAD_DIRS: [toRoot, up].join(delimiter) }, async () => {
+    await refusedWith(
+      join(toRoot, "etc", "hosts"),
+      `DISCORD_UPLOAD_DIRS lists "${toRoot}", which leads to the filesystem root. List the folders to share, not a whole disk.`,
+    );
+    assert.equal((await readUploadFile(inside, MAX_UPLOAD_BYTES)).toString(), "inside");
+  });
+});
+
+test(
+  "the file is opened without following a link",
+  { skip: process.platform === "win32" },
+  async () => {
+    const open = fsp.open;
+    const flags: number[] = [];
+    mock.method(fsp, "open", async (path: string, flag: number) => {
+      flags.push(flag);
+      return open(path, flag);
+    });
+    await withEnv(UP, () => readUploadFile(inside, MAX_UPLOAD_BYTES));
+    assert.equal(flags.length, 1);
+    assert.ok(flags[0] & constants.O_NOFOLLOW, "O_NOFOLLOW");
+    assert.ok(flags[0] & constants.O_NONBLOCK, "O_NONBLOCK");
+  },
+);
+
+test("a failed close keeps the result: the bytes read, or the refusal", async () => {
+  const open = fsp.open;
+  let failed = 0;
+  mock.method(fsp, "open", async (path: string, flag: number) => {
+    const handle = await open(path, flag);
+    const close = handle.close.bind(handle);
+    handle.close = async () => {
+      await close();
+      failed++;
+      throw new Error("EBADF: bad file descriptor, close");
+    };
+    return handle;
+  });
+  await withEnv(UP, async () => {
+    assert.equal((await readUploadFile(inside, MAX_UPLOAD_BYTES)).toString(), "inside");
+    await refusedWith(join(up, "sub"), refusal(join(up, "sub")));
+  });
+  assert.equal(failed, 2, "both calls closed a handle that failed to close");
+});
+
+test("a file link swapped in after realpath is refused", async () => {
   const file = join(up, "swapped-before-open.txt");
   writeFileSync(file, "inside");
   const realpath = fsp.realpath;
@@ -426,6 +482,8 @@ test("a local file takes its own name by default, or the filename, alt text and 
     const files = await toFiles([
       { path: inside },
       { path: join(up, "link-in.txt") },
+      { path: `${inside}/.` },
+      { path: `${inside}/x/..` },
       { path: inside, filename: "renamed.md", description: "Alt text", spoiler: true },
       { path: spoiled, spoiler: false },
     ]);
@@ -434,6 +492,8 @@ test("a local file takes its own name by default, or the filename, alt text and 
       [
         ["inside.txt", null, false, "inside"],
         ["link-in.txt", null, false, "inside"],
+        ["inside.txt", null, false, "inside"],
+        ["inside.txt", null, false, "inside"],
         ["SPOILER_renamed.md", "Alt text", true, "inside"],
         ["shown.txt", null, false, "x"],
       ],

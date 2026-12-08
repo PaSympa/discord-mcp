@@ -49,14 +49,23 @@ function isBelow(dir: string, path: string): boolean {
   return rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
 }
 
+/** A listed directory's real path. A link to a filesystem root is refused like the root itself. */
 async function realDir(dir: string): Promise<string> {
   const real = await realpath(dir).catch(() => undefined);
-  if (real && (await stat(real).catch(() => undefined))?.isDirectory()) return real;
-  throw new Error(`DISCORD_UPLOAD_DIRS lists "${dir}", which is not an existing directory.`);
+  if (!real || !(await stat(real).catch(() => undefined))?.isDirectory())
+    throw new Error(`DISCORD_UPLOAD_DIRS lists "${dir}", which is not an existing directory.`);
+  if (real === parse(real).root)
+    throw new Error(
+      `DISCORD_UPLOAD_DIRS lists "${dir}", which leads to the filesystem root. List the folders to share, not a whole disk.`,
+    );
+  return real;
 }
 
-/** The path as an error quotes it: whole up to 200 characters. */
-const shown = (path: string) => (path.length > 200 ? `${path.slice(0, 200)}...` : path);
+/** The path as an error quotes it: whole up to 200 characters, cut between code points. */
+function shown(path: string): string {
+  const chars = [...path];
+  return chars.length > 200 ? `${chars.slice(0, 200).join("")}...` : path;
+}
 
 /** Missing, outside, a directory or a link out: one answer, so a caller cannot map the disk. */
 const notInside = (path: string) =>
@@ -136,6 +145,6 @@ export async function readUploadFile(path: string, budget: number): Promise<Buff
       throw new Error(`"${shown(path)}" is empty: attach a file with content.`);
     return data;
   } finally {
-    await handle.close();
+    await handle.close().catch(() => {});
   }
 }

@@ -115,7 +115,11 @@ const tools = [
       name: z.string(),
       description: z.string().nullable(),
       memberCount: z.number(),
-      channelCount: z.number(),
+      channelCount: z
+        .number()
+        .describe(
+          "Channels in the bot's cache, threads included. channels.total of discord_get_server_stats also counts the channel types discord.js does not model, such as a server hub, so it can be higher.",
+        ),
       roleCount: z.number(),
       boostLevel: z.number(),
       boostCount: z.number().nullable(),

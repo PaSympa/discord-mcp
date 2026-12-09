@@ -130,8 +130,15 @@ The tag triggers `.github/workflows/release.yml`, which does everything else aut
 4. Pushes the Docker images
 5. Creates the GitHub Release and attaches `discord-mcp.mcpb` to it
 6. Publishes to the official MCP Registry via GitHub OIDC (no secret needed). The registry pulls the tagged Docker image to validate the `server.json` OCI entry. The bundle entry is added at this step only: `scripts/registry-mcpb.mjs` downloads the public release asset and records its sha256. The committed `server.json` never lists it. The [GitHub MCP Registry](https://github.com/mcp) is curated: a new server is requested once in [github/github-mcp-server#1257](https://github.com/github/github-mcp-server/discussions/1257), then later versions sync from the official registry
+7. Fast-forwards the `stable` branch to the tagged commit, once npm, Docker Hub and the GitHub Release have the version. A prerelease tag, such as `v2.8.0-rc.1`, leaves `stable` where it is
 
 If a job fails, resume the run with `gh run rerun <run-id> --failed`. Once npm has the version, "Re-run all jobs" stops at `npm publish`, which refuses to publish it twice. A full rerun also builds a new bundle with another sha256, since the zip records the build time. The release keeps the first asset (`overwrite_files: false`), and the registry step hashes that public file.
+
+The Docker MCP Catalog builds the server from `stable` and follows its head, so `stable` must only point at a released commit. The `advance-stable` job moves it with a plain push, which only fast-forwards. It changes nothing when `stable` is already on the tag, and it fails rather than move `stable` back, as on a rerun of an older release. GitHub may also refuse the push when the release changes a file in `.github/workflows/`, since the workflow token has no `workflows` permission. A failure of this job leaves the run green. Its `stable not moved` warning gives the reason and the command to run by hand:
+
+```bash
+git push origin 'vX.Y.Z^{commit}:refs/heads/stable'
+```
 
 Pull requests that touch the bundle inputs run `.github/workflows/bundle.yml`. It builds the bundle, starts it, validates its manifest and the `server.json` entry, and uploads `discord-mcp.mcpb` as an artifact to install by hand. `mcp-publisher validate` checks the entry's shape only. The registry sends its HEAD request to the asset URL during `publish`, so the release must be public by then.
 

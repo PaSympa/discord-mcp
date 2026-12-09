@@ -2,7 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { join } from "node:path";
-import { commandLine, parseCommandLine, useCommandLine, type CommandLine } from "../src/cli.js";
+import {
+  commandLine,
+  parseCommandLine,
+  settingErrorLine,
+  useCommandLine,
+  type CommandLine,
+} from "../src/cli.js";
 import { readOnlyMode, selectTools } from "../src/tools/index.js";
 
 const root = join(__dirname, "..");
@@ -30,6 +36,14 @@ function withSelection<T>(options: Partial<CommandLine>, env: Selection, fn: () 
 
 const names = (options: Partial<CommandLine>, env: Selection) =>
   withSelection(options, env, () => selectTools().definitions.map((d) => d.name));
+
+test("settingErrorLine escapes the control characters an echoed value can carry", () => {
+  assert.equal(settingErrorLine('Invalid X: "ok".'), 'discord-mcp: Invalid X: "ok".');
+  assert.equal(
+    settingErrorLine('Invalid X: "a\nb\r\tc\u001b[31m\u0000\u007f\u0085\u2028\u2029é".'),
+    'discord-mcp: Invalid X: "a\\nb\\r\\tc\\u001b[31m\\u0000\\u007f\\u0085\\u2028\\u2029é".',
+  );
+});
 
 test("parseCommandLine reads --toolsets, --read-only and --help", () => {
   assert.deepEqual(parseCommandLine([]), { toolsets: undefined, readOnly: false, help: false });
@@ -253,6 +267,12 @@ test(
       ],
       [[], { DISCORD_UPLOAD_OVER_HTTP: "maybe" }, 'Invalid DISCORD_UPLOAD_OVER_HTTP: "maybe".'],
       [[], { DISCORD_UPLOAD_DIRS: "/" }, 'Invalid DISCORD_UPLOAD_DIRS: "/" is a filesystem root.'],
+      [[], { DISCORD_MCP_READ_ONLY: "on\r\noff" }, 'Invalid DISCORD_MCP_READ_ONLY: "on\\r\\noff".'],
+      [
+        ["--toolsets", "chanels\ndiscord-mcp: fake"],
+        {},
+        'unknown toolset(s) "chanels\\ndiscord-mcp: fake".',
+      ],
     ];
     await Promise.all(
       cases.map(async ([args, env, said]) => {

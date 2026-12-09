@@ -2,7 +2,7 @@
  * Applies the process's command line. `index.ts` imports it first: the tool registry reads
  * the options when it loads, and `--help` answers before the Discord client loads.
  */
-import { USAGE, parseCommandLine, useCommandLine } from "./cli.js";
+import { USAGE, parseCommandLine, settingErrorLine, useCommandLine } from "./cli.js";
 
 try {
   const options = parseCommandLine(process.argv.slice(2));
@@ -12,6 +12,6 @@ try {
   }
   useCommandLine(options);
 } catch (err) {
-  console.error(`discord-mcp: ${(err as Error).message}`);
+  console.error(settingErrorLine((err as Error).message));
   process.exit(1);
 }

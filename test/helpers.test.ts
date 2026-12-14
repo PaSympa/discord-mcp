@@ -62,12 +62,11 @@ test("list_roles lists only the flags set on an Administrator role; get_member_i
     communicationDisabledUntil: null,
   };
   mock.method(discord.guilds, "fetch", (async () => ({
-    roles: {
-      fetch: async () => new Collection([[ADMIN_ROLE, role]]),
-      fetchMemberCounts: async () => new Collection([[ADMIN_ROLE, 1]]),
-    },
+    id: GUILD,
+    roles: { fetch: async () => new Collection([[ADMIN_ROLE, role]]) },
     members: { fetch: async () => member },
   })) as never);
+  mock.method(discord.rest, "get", async () => ({ [ADMIN_ROLE]: 1 }));
 
   const listed = await roles.handlers.get("discord_list_roles")!({ guild_id: GUILD });
   const { roles: rows } = listed.structuredContent as { roles: { permissions: string[] }[] };

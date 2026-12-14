@@ -12,6 +12,10 @@
 - An invalid HTTP setting stops the server with one line on stderr, `discord-mcp:` then the message, as the other settings do since 2.7.0. This covers a missing, short or malformed `DISCORD_MCP_HTTP_TOKEN`, one equal to `DISCORD_TOKEN`, and an invalid `DISCORD_MCP_HTTP_PORT` or `DISCORD_MCP_HTTP_ALLOWED_HOSTS` entry. An address or port the server cannot listen on, such as a port already in use, stops it the same way and names the host and port it tried. It used to print a stack trace. For every setting, a control character in a value the message quotes, such as a newline, is printed escaped, as `\n`, so the message stays on one line
 - `discord_get_guild_info` describes `channelCount` in its output schema: the channels in the bot's cache, threads included. `channels.total` of `discord_get_server_stats` also counts the channel types discord.js does not model, such as a server hub, so it can be higher
 
+### Fixed
+
+- `discord_list_roles` no longer stalls for two minutes from its fourth call in a row. Discord serves the member counts 3 times per window, then asks to wait 120 seconds, and discord.js slept through that wait, past the 60 seconds an MCP client waits. The counts are now kept for 2 minutes per server: a call in that time reuses them and gives their age in `member_counts`. When Discord refuses fresh counts or does not answer within 5 seconds, the call returns at once with the last counts marked stale, or without `memberCount`. A `note` says why, and after a rate limit how long until fresh counts. A role change made through this server, by the role tools, a kick, a ban, a bulk ban or a prune, makes the next call fetch the counts again, and shows the earlier ones as stale if Discord refuses
+
 ## [2.7.1] - 2026-12-07
 
 ### Security

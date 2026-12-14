@@ -22,13 +22,18 @@ const deadlines = new AsyncLocalStorage<number>();
 
 /**
  * The REST client's `rejectOnRateLimit` hook. It runs before discord.js sleeps through a
- * rate limit, a sleep that no request signal can cut short. Outside a batch it never
+ * rate limit, a sleep that no request signal can cut short. Outside a deadline it never
  * rejects, so other calls wait as before; inside one it rejects a wait that would end
- * past the batch deadline, and the batch stops there.
+ * past the deadline, and a batch stops there.
  */
 export function rejectOnBatchRateLimit({ retryAfter }: Pick<RateLimitData, "retryAfter">) {
   const deadline = deadlines.getStore();
   return deadline !== undefined && retryAfter > deadline - Date.now();
+}
+
+/** Runs `run` with a deadline of now: a rate limit throws a RateLimitError instead of waiting. */
+export function withoutRateLimitWait<R>(run: () => Promise<R>): Promise<R> {
+  return deadlines.run(Date.now(), run);
 }
 
 /** About the bot, guild, channel, thread or role rather than one item: every later item would fail the same way. */

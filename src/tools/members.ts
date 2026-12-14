@@ -1,6 +1,7 @@
 import { GuildMember } from "discord.js";
 import { z } from "zod";
 import { discord, serializePermissions } from "../client.js";
+import { changingMemberCounts } from "../memberCounts.js";
 import { MAX_FETCH_LIMIT, DEFAULTS } from "../constants.js";
 import {
   defineTool,
@@ -116,7 +117,7 @@ const tools = [
     handle: async ({ guild_id, user_id, reason }) => {
       const guild = await discord.guilds.fetch(guild_id);
       const member = await guild.members.fetch(user_id);
-      await member.kick(reason);
+      await changingMemberCounts(guild.id, () => member.kick(reason));
       return { content: [{ type: "text", text: `✅ ${member.user.tag} has been kicked.` }] };
     },
   }),
@@ -143,10 +144,9 @@ const tools = [
     }),
     handle: async ({ guild_id, user_id, reason, delete_message_days }) => {
       const guild = await discord.guilds.fetch(guild_id);
-      await guild.members.ban(user_id, {
-        reason,
-        deleteMessageSeconds: delete_message_days * 86400,
-      });
+      await changingMemberCounts(guild.id, () =>
+        guild.members.ban(user_id, { reason, deleteMessageSeconds: delete_message_days * 86400 }),
+      );
       return { content: [{ type: "text", text: `✅ User ${user_id} has been banned.` }] };
     },
   }),
@@ -375,10 +375,9 @@ const tools = [
           : "";
         return `Ban ${plural(user_ids.length, "user")} from ${quoted(guild.name)} (${guild.id})?${messages}${reasonLine(reason)}`;
       });
-      const result = await guild.members.bulkBan(user_ids, {
-        deleteMessageSeconds: delete_message_seconds,
-        reason,
-      });
+      const result = await changingMemberCounts(guild.id, () =>
+        guild.members.bulkBan(user_ids, { deleteMessageSeconds: delete_message_seconds, reason }),
+      );
       return structured({ dry_run, banned: result.bannedUsers, failed: result.failedUsers });
     },
   }),
@@ -424,12 +423,9 @@ const tools = [
             : " Only members with no roles count.";
           return `Prune ${plural(estimate, "member")} of ${quoted(guild.name)} (${guild.id}), inactive for ${plural(days, "day")}?${counted} They can rejoin with an invite.${reasonLine(reason)}`;
         });
-      const pruned = await guild.members.prune({
-        days,
-        dry: dry_run,
-        roles: roles ?? undefined,
-        reason,
-      });
+      const prune = () =>
+        guild.members.prune({ days, dry: dry_run, roles: roles ?? undefined, reason });
+      const pruned = await (dry_run ? prune() : changingMemberCounts(guild.id, prune));
       return {
         content: [
           {

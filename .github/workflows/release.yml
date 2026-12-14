@@ -141,3 +141,28 @@ jobs:
           fail_on_unmatched_files: true
           # The immutable registry entry records this asset's sha256: a rerun must not replace it.
           overwrite_files: false
+
+  advance-stable:
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    needs: [publish-npm, publish-docker, github-release]
+    # GITHUB_TOKEN may be refused a push across workflow file changes. The release is out by then.
+    continue-on-error: true
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # Docker's MCP Catalog builds this branch. No force: the push must fail rather than move it back.
+      - name: Fast-forward stable to the release commit
+        run: |
+          if out="$(git push origin HEAD:refs/heads/stable 2>&1)"; then
+            echo "$out"
+            exit 0
+          fi
+          echo "$out"
+          reason="$(grep -m1 rejected <<< "$out" | sed 's/^ *//; s/  */ /g' || true)"
+          reason="${reason:-$(tail -n1 <<< "$out")}"
+          echo "::warning title=stable not moved::${reason//%/%25}. stable is unchanged. Move it by hand: git push origin '${GITHUB_REF_NAME}^{commit}:refs/heads/stable'"
+          exit 1

@@ -21,6 +21,7 @@ export const QUOTES = {
   unknownToolset: "unknown toolset(s)",
   noReadOnly: "leaves no tool to expose: the toolsets in",
   supportedOptions: "Supported options: --toolsets <list>, --read-only, --help.",
+  cannotListen: "Cannot listen on DISCORD_MCP_HTTP_HOST=",
   attachFiles:
     "Discord refuses a message with files without it (50013 Missing Permissions). The call stopped before reaching Discord.",
 };
@@ -82,7 +83,7 @@ export function renderTroubleshooting(site) {
       item(
         "startup",
         "The server stops at startup",
-        tpl`<p>An invalid setting stops the server before it lists any tool, with a message that names the variable or the <a href="${UP}configuration/#command-line-options">command-line option</a> it came from:</p>${said(`discord-mcp: Invalid DISCORD_MCP_TOOLSETS: ${QUOTES.unknownToolset} "chanels". Known: all, ${site.toolsets.map((t) => t.name).join(", ")}.`)}${said(`discord-mcp: DISCORD_MCP_READ_ONLY ${QUOTES.noReadOnly} DISCORD_MCP_TOOLSETS ("channels") have no read-only tool. Add a toolset with read tools, such as discovery, or turn read-only mode off.`)}<p>An argument the server does not know stops it too. The message lists the options it accepts:</p>${said(`discord-mcp: Unknown option '--readonly'. ${QUOTES.supportedOptions}`)}<p>Your client then shows the server as failed, and its MCP log holds the message. The <a href="${UP}configuration/">configuration reference</a> lists the accepted values.</p>`,
+        tpl`<p>An invalid setting stops the server before it lists any tool, with a message that names the variable or the <a href="${UP}configuration/#command-line-options">command-line option</a> it came from:</p>${said(`discord-mcp: Invalid DISCORD_MCP_TOOLSETS: ${QUOTES.unknownToolset} "chanels". Known: all, ${site.toolsets.map((t) => t.name).join(", ")}.`)}${said(`discord-mcp: DISCORD_MCP_READ_ONLY ${QUOTES.noReadOnly} DISCORD_MCP_TOOLSETS ("channels") have no read-only tool. Add a toolset with read tools, such as discovery, or turn read-only mode off.`)}<p>An argument the server does not know stops it too. The message lists the options it accepts:</p>${said(`discord-mcp: Unknown option '--readonly'. ${QUOTES.supportedOptions}`)}<p>In HTTP mode, an address or port the server cannot listen on stops it too, such as a port that another process holds:</p>${said(`discord-mcp: ${QUOTES.cannotListen}127.0.0.1 and DISCORD_MCP_HTTP_PORT=3000: listen EADDRINUSE: address already in use 127.0.0.1:3000.`)}<p>Your client then shows the server as failed, and its MCP log holds the message. The <a href="${UP}configuration/">configuration reference</a> lists the accepted values.</p>`,
       ),
       item(
         "option-ignored",

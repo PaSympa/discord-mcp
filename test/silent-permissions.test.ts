@@ -116,6 +116,9 @@ const rawThread = (id: string, parentId: string, name: string) => ({
 const rawGuild = (id: string, rawChannels: unknown[], threads: unknown[]) => ({
   id,
   name: `guild-${id}`,
+  description: null,
+  premium_tier: 0,
+  premium_subscription_count: 0,
   owner_id: "1",
   afk_timeout: 300,
   verification_level: 0,
@@ -731,6 +734,24 @@ test("get_server_stats counts the channels of an unknown type in total", async (
   const gets = stubChannelList(TYPE20_GUILD, TYPE20_CHANNELS);
   assert.equal((await serverStats(TYPE20_GUILD)).channels.total, TYPE20_CHANNELS.length);
   assert.equal(gets.length, 1);
+});
+
+test("get_guild_info counts the cached channels without a request, below the stats total by the unknown types", async () => {
+  const gets = stubChannelList(TYPE20_GUILD, TYPE20_CHANNELS);
+  const result = await discovery.handlers.get("discord_get_guild_info")!({
+    guild_id: TYPE20_GUILD,
+  });
+  assert.ok(!result.isError, "the output must match the declared outputSchema");
+  assert.equal(gets.length, 0, "get_guild_info reads the cache only");
+  const { channelCount } = result.structuredContent as { channelCount: number };
+  const unknownTypes = TYPE20_CHANNELS.filter((c) => c.type === 20).length;
+  assert.equal(unknownTypes, 4);
+  assert.equal(channelCount, TYPE20_CHANNELS.length - unknownTypes);
+  assert.equal(
+    (await serverStats(TYPE20_GUILD)).channels.total - channelCount,
+    unknownTypes,
+    "the gap the channelCount field describes",
+  );
 });
 
 type AuditReport = {

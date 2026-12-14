@@ -9,6 +9,8 @@
 ### Changed
 
 - The README shows the Canopii trust score badge next to the Glama score
+- An invalid HTTP setting stops the server with one line on stderr, `discord-mcp:` then the message, as the other settings do since 2.7.0. This covers a missing, short or malformed `DISCORD_MCP_HTTP_TOKEN`, one equal to `DISCORD_TOKEN`, and an invalid `DISCORD_MCP_HTTP_PORT` or `DISCORD_MCP_HTTP_ALLOWED_HOSTS` entry. An address or port the server cannot listen on, such as a port already in use, stops it the same way and names the host and port it tried. It used to print a stack trace. For every setting, a control character in a value the message quotes, such as a newline, is printed escaped, as `\n`, so the message stays on one line
+- `discord_get_guild_info` describes `channelCount` in its output schema: the channels in the bot's cache, threads included. `channels.total` of `discord_get_server_stats` also counts the channel types discord.js does not model, such as a server hub, so it can be higher
 
 ## [2.7.1] - 2026-12-07
 

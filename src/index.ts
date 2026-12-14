@@ -13,7 +13,7 @@ import type { AddressInfo } from "net";
 import { join } from "path";
 import { PassThrough, finished } from "stream";
 import type { Server as McpServer } from "@modelcontextprotocol/server";
-import { SettingError, selectTransport } from "./cli.js";
+import { SettingError, selectTransport, settingErrorLine } from "./cli.js";
 import { discord } from "./client.js";
 
 const pkg = JSON.parse(readFileSync(join(__dirname, "..", "package.json"), "utf-8"));
@@ -81,7 +81,7 @@ process.on("unhandledRejection", (reason) => console.error("Unhandled rejection:
 process.on("uncaughtException", (err) => console.error("Uncaught exception:", err));
 
 main().catch((err) => {
-  if (err instanceof SettingError) console.error(`discord-mcp: ${err.message}`);
+  if (err instanceof SettingError) console.error(settingErrorLine(err.message));
   else console.error("Fatal:", err);
   discord.destroy();
   process.exit(1);

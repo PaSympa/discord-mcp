@@ -2,7 +2,7 @@ import { after, before, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -181,6 +181,10 @@ before(async () => {
 after(async () => {
   await new Promise((resolve) => server.close(resolve));
   logs.mock.restore();
+});
+
+test("startHttpServer drops its startup error listener once it listens", () => {
+  assert.equal(server.listenerCount("error"), 0);
 });
 
 type Reply = { status: number; headers: IncomingHttpHeaders; body: string };
@@ -689,11 +693,22 @@ async function listeningPort(run: ReturnType<typeof startIndex>): Promise<number
   throw new Error(`The server never listened. stderr:\n${run.stderr()}`);
 }
 
+/** Whether binding port 1 fails with EACCES: not on Windows, as root, or where Linux lets anyone bind it. */
+function privilegedPortsRefused(): boolean {
+  if (process.platform === "win32" || process.getuid?.() === 0) return false;
+  try {
+    return Number(readFileSync("/proc/sys/net/ipv4/ip_unprivileged_port_start", "utf8")) > 1;
+  } catch {
+    return true;
+  }
+}
+
 test(
-  "startup stops on an unknown transport or a bad token, and never prints a token",
+  "an invalid transport or HTTP setting stops startup with one line, and never prints a token",
   { timeout: 60_000 },
   async () => {
     const bot = randomBytes(30).toString("base64url");
+    const http = { DISCORD_MCP_TRANSPORT: "http", DISCORD_MCP_HTTP_TOKEN: TOKEN };
     const runs: [Record<string, string>, RegExp][] = [
       [
         { DISCORD_MCP_TRANSPORT: "sse" },
@@ -712,9 +727,45 @@ test(
         /DISCORD_MCP_HTTP_TOKEN is too short/,
       ],
       [
+        { ...http, DISCORD_MCP_HTTP_TOKEN: `${TOKEN}%` },
+        /DISCORD_MCP_HTTP_TOKEN may only contain letters, digits and/,
+      ],
+      [
         { DISCORD_MCP_TRANSPORT: " HTTP ", DISCORD_MCP_HTTP_TOKEN: bot, DISCORD_TOKEN: bot },
         /DISCORD_MCP_HTTP_TOKEN must differ from DISCORD_TOKEN/,
       ],
+      [{ ...http, DISCORD_MCP_HTTP_PORT: "abc" }, /Invalid DISCORD_MCP_HTTP_PORT: "abc"\./],
+      [
+        { ...http, DISCORD_MCP_HTTP_ALLOWED_HOSTS: "https://example.com" },
+        /Invalid DISCORD_MCP_HTTP_ALLOWED_HOSTS entry: "https:\/\/example\.com"\./,
+      ],
+      [
+        { ...http, DISCORD_MCP_HTTP_PORT: String(port) },
+        new RegExp(
+          `Cannot listen on DISCORD_MCP_HTTP_HOST=127\\.0\\.0\\.1 and DISCORD_MCP_HTTP_PORT=${port}: listen EADDRINUSE: `,
+        ),
+      ],
+      [
+        { ...http, DISCORD_MCP_HTTP_HOST: "999.1.1.1", DISCORD_MCP_HTTP_PORT: "0" },
+        /Cannot listen on DISCORD_MCP_HTTP_HOST=999\.1\.1\.1 and DISCORD_MCP_HTTP_PORT=0: getaddrinfo (ENOTFOUND|EAI_AGAIN) 999\.1\.1\.1\./,
+      ],
+      [
+        { ...http, DISCORD_MCP_HTTP_HOST: "127.0.0.1\nevil", DISCORD_MCP_HTTP_PORT: "0" },
+        /DISCORD_MCP_HTTP_HOST=127\.0\.0\.1\\nevil and DISCORD_MCP_HTTP_PORT=0: getaddrinfo E[A-Z_]+ 127\.0\.0\.1\\nevil\./,
+      ],
+      [{ ...http, DISCORD_MCP_HTTP_PORT: "30\n00" }, /Invalid DISCORD_MCP_HTTP_PORT: "30\\n00"\./],
+      [
+        { ...http, DISCORD_MCP_HTTP_ALLOWED_HOSTS: "ok.example,bad\rhost" },
+        /Invalid DISCORD_MCP_HTTP_ALLOWED_HOSTS entry: "bad\\rhost"\./,
+      ],
+      ...(privilegedPortsRefused()
+        ? [
+            [
+              { ...http, DISCORD_MCP_HTTP_PORT: "1" },
+              /DISCORD_MCP_HTTP_PORT=1: listen EACCES: permission denied 127\.0\.0\.1:1\./,
+            ] as [Record<string, string>, RegExp],
+          ]
+        : []),
       [
         {
           DISCORD_MCP_TRANSPORT: "http",
@@ -729,6 +780,7 @@ test(
         const run = startIndex(env);
         const { code } = await run.closed;
         assert.equal(code, 1, run.stderr());
+        assert.match(run.stderr(), /^discord-mcp: [^\n]+\n$/, run.stderr());
         assert.match(run.stderr(), message);
         for (const secret of [env.DISCORD_MCP_HTTP_TOKEN, env.DISCORD_TOKEN]) {
           if (secret) assert.ok(!run.stderr().includes(secret), "stderr prints a token");

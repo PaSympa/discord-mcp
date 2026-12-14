@@ -12,6 +12,7 @@ import {
 } from "node:http";
 import { NodeStreamableHTTPServerTransport } from "@modelcontextprotocol/node";
 import type { Server as McpServer } from "@modelcontextprotocol/server";
+import { SettingError } from "./cli.js";
 
 const MCP_PATH = "/mcp";
 const LOCALHOST_NAMES = ["localhost", "127.0.0.1", "[::1]"];
@@ -32,7 +33,7 @@ export interface HttpConfig {
 
 /**
  * Reads the DISCORD_MCP_HTTP_* variables. Errors name the variable but never echo the token.
- * @throws {Error} If the token is missing, short, outside the b64token alphabet or equal to
+ * @throws {SettingError} If the token is missing, short, outside the b64token alphabet or equal to
  * DISCORD_TOKEN, or if the port or an allowed host is malformed.
  */
 export function readHttpConfig(): HttpConfig {
@@ -48,24 +49,24 @@ export function readHttpConfig(): HttpConfig {
 function readToken(): string {
   const token = process.env.DISCORD_MCP_HTTP_TOKEN ?? "";
   if (token.trim() === "") {
-    throw new Error(
+    throw new SettingError(
       "DISCORD_MCP_HTTP_TOKEN is required when DISCORD_MCP_TRANSPORT is http. Generate one with: openssl rand -hex 32",
     );
   }
   if (token.length < MIN_TOKEN_LENGTH) {
-    throw new Error(
+    throw new SettingError(
       `DISCORD_MCP_HTTP_TOKEN is too short: use at least ${MIN_TOKEN_LENGTH} characters. Generate one with: openssl rand -hex 32`,
     );
   }
   if (!B64TOKEN.test(token)) {
-    throw new Error(
+    throw new SettingError(
       "DISCORD_MCP_HTTP_TOKEN may only contain letters, digits and - . _ ~ + /, then optional trailing = signs (RFC 6750). Check for a space or a trailing newline.",
     );
   }
   // discord.js strips a "Bot " or "Bearer " prefix from DISCORD_TOKEN before it logs in.
   const botToken = process.env.DISCORD_TOKEN?.trim().replace(/^(?:Bot|Bearer)\s*/i, "");
   if (botToken && token === botToken) {
-    throw new Error(
+    throw new SettingError(
       "DISCORD_MCP_HTTP_TOKEN must differ from DISCORD_TOKEN: every HTTP client would hold the bot token. Generate one with: openssl rand -hex 32",
     );
   }
@@ -76,7 +77,7 @@ function readPort(): number {
   const raw = process.env.DISCORD_MCP_HTTP_PORT?.trim() || "3000";
   const port = Number(raw);
   if (!/^\d{1,5}$/.test(raw) || port > 65535) {
-    throw new Error(
+    throw new SettingError(
       `Invalid DISCORD_MCP_HTTP_PORT: "${raw}". Use a port number up to 65535, such as 3000.`,
     );
   }
@@ -91,7 +92,7 @@ function readAllowedHosts(): string[] {
     .map((entry) => {
       const hostname = HOSTNAME.test(entry) ? hostnameOf(entry) : undefined;
       if (!hostname) {
-        throw new Error(
+        throw new SettingError(
           `Invalid DISCORD_MCP_HTTP_ALLOWED_HOSTS entry: "${entry}". List hostnames without scheme, port or wildcard, such as discord-mcp.example.com, and IPv6 addresses in brackets, such as [::1].`,
         );
       }
@@ -184,9 +185,16 @@ export function startHttpServer(
     });
   });
   return new Promise((resolve, reject) => {
-    httpServer.once("error", reject);
+    const failed = (err: Error) =>
+      reject(
+        new SettingError(
+          `Cannot listen on DISCORD_MCP_HTTP_HOST=${config.host} and DISCORD_MCP_HTTP_PORT=${config.port}: ${err.message}.`,
+          { cause: err },
+        ),
+      );
+    httpServer.once("error", failed);
     httpServer.listen(config.port, config.host, () => {
-      httpServer.off("error", reject);
+      httpServer.off("error", failed);
       resolve(httpServer);
     });
   });

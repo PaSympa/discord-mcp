@@ -10,6 +10,20 @@ export interface CommandLine {
 /** An invalid startup setting. The entry point prints its message alone, without a stack trace. */
 export class SettingError extends Error {}
 
+const ESCAPES: Record<string, string> = { "\n": "\\n", "\r": "\\r", "\t": "\\t" };
+
+/**
+ * The stderr line for a SettingError. The message can echo a setting value: its control
+ * characters are escaped, so a newline in it cannot split the line or fake another one.
+ */
+export function settingErrorLine(message: string): string {
+  const escaped = message.replace(
+    /[\p{Cc}\u2028\u2029]/gu,
+    (c) => ESCAPES[c] ?? `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+  return `discord-mcp: ${escaped}`;
+}
+
 const SWITCH_ON = ["true", "1", "yes", "on"];
 const SWITCH_OFF = ["false", "0", "no", "off"];
 

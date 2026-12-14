@@ -1,7 +1,7 @@
 name: Label PR
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened]
 
 permissions:
@@ -17,8 +17,8 @@ jobs:
     if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
-      # pull_request_target runs with a writable token, so this job must never
-      # check out or execute the head branch: it only reads the PR title.
+      # A pull request from a fork gets a read-only token, so its label is
+      # added by hand; this job never fails a fork PR over it.
       - uses: actions/github-script@v9
         with:
           script: |
@@ -36,7 +36,7 @@ jobs:
             };
             const pr = context.payload.pull_request;
             const prefix = pr.title.match(/^([a-z]+)(\([^)]*\))?!?:/)?.[1];
-            const label = LABELS[prefix];
+            const label = Object.hasOwn(LABELS, prefix ?? "") ? LABELS[prefix] : undefined;
             if (!label) {
               core.info(`No label for title: ${pr.title}`);
               return;
@@ -45,10 +45,16 @@ jobs:
               core.info(`Already labelled ${label}`);
               return;
             }
-            await github.rest.issues.addLabels({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: pr.number,
-              labels: [label],
-            });
-            core.info(`Added ${label}`);
+            try {
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr.number,
+                labels: [label],
+              });
+              core.info(`Added ${label}`);
+            } catch (error) {
+              const fromFork = pr.head.repo?.full_name !== context.payload.repository.full_name;
+              if (error.status !== 403 || !fromFork) throw error;
+              core.notice(`No write access from this pull request: add the ${label} label by hand.`);
+            }

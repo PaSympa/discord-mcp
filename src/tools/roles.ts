@@ -8,6 +8,7 @@ import {
   fetchRole,
 } from "../client.js";
 import { BATCH_BUDGET_MS, batchStopSchema, failureShape, runBatch } from "../batch.js";
+import { changingMemberCounts, memberCounts, memberCountsInfo } from "../memberCounts.js";
 import {
   defineTool,
   defineModule,
@@ -29,7 +30,7 @@ const roleSummary = z.object({
   name: z.string(),
   color: z.string(),
   position: z.number(),
-  memberCount: z.number(),
+  memberCount: z.number().optional(),
   permissions: z.array(z.string()),
   hoist: z.boolean(),
   mentionable: z.boolean(),
@@ -149,14 +150,18 @@ function bulkRoleTool(tool: { name: string; title: string; description: string; 
           const action = tool.add ? `Add the role ${name} to` : `Remove the role ${name} from`;
           return `${action} ${plural(change.length, "member")} of ${quoted(guild.name)} (${guild.id})?${leftOut}${reasonLine(reason)}`;
         });
-      const result = await runBatch(
-        change,
-        (user, itemSignal) => {
-          const route = Routes.guildMemberRole(guild.id, user, role.id);
-          const options = { reason, signal: itemSignal };
-          return tool.add ? discord.rest.put(route, options) : discord.rest.delete(route, options);
-        },
-        { deadline, signal, progress },
+      const result = await changingMemberCounts(guild.id, () =>
+        runBatch(
+          change,
+          (user, itemSignal) => {
+            const route = Routes.guildMemberRole(guild.id, user, role.id);
+            const options = { reason, signal: itemSignal };
+            return tool.add
+              ? discord.rest.put(route, options)
+              : discord.rest.delete(route, options);
+          },
+          { deadline, signal, progress },
+        ),
       );
       return structured({
         dry_run,
@@ -181,11 +186,15 @@ const tools = [
     schema: z.object({
       guild_id: guildId,
     }),
-    outputSchema: z.object({ roles: z.array(roleSummary) }),
+    outputSchema: z.object({
+      roles: z.array(roleSummary),
+      member_counts: memberCountsInfo.optional(),
+      note: z.string().optional(),
+    }),
     handle: async ({ guild_id }) => {
       const guild = await discord.guilds.fetch(guild_id);
       const roles = await guild.roles.fetch();
-      const counts = await guild.roles.fetchMemberCounts();
+      const { counts, info, note } = await memberCounts(guild.id);
       const result = [...roles.values()]
         .filter((r) => r.name !== "@everyone")
         .sort((a, b) => b.position - a.position)
@@ -194,12 +203,16 @@ const tools = [
           name: r.name,
           color: r.hexColor,
           position: r.position,
-          memberCount: counts.get(r.id) ?? 0,
+          ...(counts && { memberCount: counts[r.id] ?? 0 }),
           permissions: serializePermissions(r.permissions, { checkAdmin: false }),
           hoist: r.hoist,
           mentionable: r.mentionable,
         }));
-      return structured({ roles: result });
+      return structured({
+        roles: result,
+        ...(info && { member_counts: info }),
+        ...(note && { note }),
+      });
     },
   }),
   defineTool({
@@ -236,13 +249,15 @@ const tools = [
     handle: async ({ guild_id, name, color, hoist, mentionable, permissions }) => {
       const guild = await discord.guilds.fetch(guild_id);
       const perms = permissions === undefined ? undefined : parsePermissionNames(permissions);
-      const role = await guild.roles.create({
-        name,
-        color: color as ColorResolvable | undefined,
-        hoist,
-        mentionable,
-        permissions: perms !== undefined ? deserializePermissions(perms) : undefined,
-      });
+      const role = await changingMemberCounts(guild.id, () =>
+        guild.roles.create({
+          name,
+          color: color as ColorResolvable | undefined,
+          hoist,
+          mentionable,
+          permissions: perms !== undefined ? deserializePermissions(perms) : undefined,
+        }),
+      );
       return {
         content: [{ type: "text", text: `✅ Role "${role.name}" created (id: ${role.id}).` }],
       };
@@ -313,7 +328,7 @@ const tools = [
     handle: async ({ guild_id, role_id, reason }) => {
       const guild = await discord.guilds.fetch(guild_id);
       const role = await fetchRole(guild, role_id);
-      await role.delete(reason);
+      await changingMemberCounts(guild.id, () => role.delete(reason));
       return { content: [{ type: "text", text: `✅ Role "${role.name}" deleted.` }] };
     },
   }),
@@ -337,7 +352,7 @@ const tools = [
     handle: async ({ guild_id, user_id, role_id, reason }) => {
       const guild = await discord.guilds.fetch(guild_id);
       const member = await guild.members.fetch(user_id);
-      await member.roles.add(role_id, reason);
+      await changingMemberCounts(guild.id, () => member.roles.add(role_id, reason));
       return { content: [{ type: "text", text: `✅ Role added to ${member.user.tag}.` }] };
     },
   }),
@@ -363,7 +378,7 @@ const tools = [
     handle: async ({ guild_id, user_id, role_id, reason }) => {
       const guild = await discord.guilds.fetch(guild_id);
       const member = await guild.members.fetch(user_id);
-      await member.roles.remove(role_id, reason);
+      await changingMemberCounts(guild.id, () => member.roles.remove(role_id, reason));
       return { content: [{ type: "text", text: `✅ Role removed from ${member.user.tag}.` }] };
     },
   }),

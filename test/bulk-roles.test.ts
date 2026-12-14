@@ -287,6 +287,28 @@ test("a real remove sends one DELETE per member who has the role", async () => {
   assert.deepEqual(result.structuredContent!.done, [HAS_ROLE]);
 });
 
+test("a real bulk call marks the member counts stale, a dry run does not", async () => {
+  const stub = stubDiscord(GUILD);
+  const guild = discord.guilds.cache.get(GUILD)!;
+  mock.method(guild.roles, "fetch", async (id?: string) =>
+    id ? guild.roles.cache.get(id) : new Collection(),
+  );
+  stub.get.mock.mockImplementation(async () => ({}));
+  const counted = async () => {
+    await roles.handlers.get("discord_list_roles")!({ guild_id: GUILD });
+    return stub.get.mock.callCount();
+  };
+  const role = roleId(GUILD, HELPERS);
+  assert.equal(await counted(), 1);
+  for (const tool of ["discord_bulk_add_role", "discord_bulk_remove_role"] as const) {
+    const before = stub.get.mock.callCount();
+    await call(tool, { guild_id: GUILD, role_id: role, user_ids: users });
+    assert.equal(await counted(), before, `${tool} dry run: the counts stay cached`);
+    await call(tool, { guild_id: GUILD, role_id: role, user_ids: users, dry_run: false });
+    assert.equal(await counted(), before + 1, `${tool}: the next list fetches the counts`);
+  }
+});
+
 test("a real call past the time budget returns the members it did not reach", async () => {
   const stub = stubDiscord(GUILD);
   mock.timers.enable({ apis: ["Date"], now: Date.now() });

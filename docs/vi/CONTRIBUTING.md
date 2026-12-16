@@ -1,6 +1,6 @@
 # Đóng góp
 
-> Đây là bản dịch tiếng Việt của [CONTRIBUTING.md](CONTRIBUTING.md). Bản tiếng Anh là bản gốc: nếu hai bản khác nhau, hãy theo bản tiếng Anh. Phần mã, lệnh, tên file và tên biến được giữ nguyên.
+> Đây là bản dịch tiếng Việt của [CONTRIBUTING.md](../../CONTRIBUTING.md), dịch từ nội dung tiếng Anh của v2.7.1. Bản tiếng Anh là bản gốc: nếu hai bản khác nhau, hãy theo bản tiếng Anh. Phần mã, lệnh, tên file và tên biến được giữ nguyên.
 
 Cảm ơn bạn đã quan tâm đến việc đóng góp cho discord-mcp!
 
@@ -99,7 +99,9 @@ Site tài liệu tại https://pasympa.github.io/discord-mcp/ được sinh từ
 
 ## Bản dịch
 
-`README.md`, `CONTRIBUTING.md`, `SECURITY.md` và `plugin/README.md` là bản gốc bằng tiếng Anh. Mỗi file có một bản dịch tiếng Việt cùng thư mục với đuôi `.vi.md`. Site tài liệu chỉ đọc `README.md`. Một pull request thay đổi tài liệu tiếng Anh không bắt buộc phải cập nhật bản dịch; người dịch cập nhật sau, và khi hai bản khác nhau thì bản tiếng Anh được ưu tiên.
+`README.md`, `CONTRIBUTING.md`, `SECURITY.md` và `plugin/README.md` là bản gốc bằng tiếng Anh. Bản dịch tiếng Việt của ba file ở thư mục gốc nằm trong `docs/vi/`; bản dịch của `plugin/README.md` là `plugin/README.vi.md`. Mỗi bản dịch ghi ở đầu file phiên bản của nội dung tiếng Anh mà nó dịch từ đó. Site tài liệu chỉ đọc `README.md`. Một pull request thay đổi tài liệu tiếng Anh không bắt buộc phải cập nhật bản dịch.
+
+Khi hai bản khác nhau thì bản tiếng Anh được ưu tiên.
 
 ## Pull Request
 

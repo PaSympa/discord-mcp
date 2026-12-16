@@ -1,38 +1,38 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.png">
-  <img alt="discord-mcp: để trợ lý AI của bạn vận hành máy chủ Discord" src=".github/assets/banner-light.png" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="../../.github/assets/banner-dark.png">
+  <img alt="discord-mcp: để trợ lý AI của bạn vận hành máy chủ Discord" src="../../.github/assets/banner-light.png" width="100%">
 </picture>
 
 [![npm](https://img.shields.io/npm/v/@pasympa/discord-mcp)](https://www.npmjs.com/package/@pasympa/discord-mcp)
 [![npm downloads](https://img.shields.io/npm/dm/@pasympa/discord-mcp)](https://www.npmjs.com/package/@pasympa/discord-mcp)
 [![Docs](https://img.shields.io/badge/docs-pasympa.github.io-5865F2)](https://pasympa.github.io/discord-mcp/)
-[![License](https://img.shields.io/github/license/PaSympa/discord-mcp)](LICENSE)
+[![License](https://img.shields.io/github/license/PaSympa/discord-mcp)](../../LICENSE)
 [![discord-mcp MCP server](https://glama.ai/mcp/servers/PaSympa/discord-mcp/badges/score.svg)](https://glama.ai/mcp/servers/PaSympa/discord-mcp)
 [![Canopii Trust Score](https://index.canopii.dev/api/badge/io.github.PaSympa/discord-mcp)](https://index.canopii.dev/server/io.github.PaSympa/discord-mcp)
 
-[![Install in VS Code](.github/assets/install-vscode.svg)](https://vscode.dev/redirect/mcp/install?name=discord&inputs=%5B%7B%22type%22%3A%22promptString%22%2C%22id%22%3A%22discord_token%22%2C%22description%22%3A%22Discord%20bot%20token%22%2C%22password%22%3Atrue%7D%5D&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40pasympa%2Fdiscord-mcp%22%5D%2C%22env%22%3A%7B%22DISCORD_TOKEN%22%3A%22%24%7Binput%3Adiscord_token%7D%22%7D%7D)
-[![Install in VS Code Insiders](.github/assets/install-vscode-insiders.svg)](https://insiders.vscode.dev/redirect/mcp/install?name=discord&inputs=%5B%7B%22type%22%3A%22promptString%22%2C%22id%22%3A%22discord_token%22%2C%22description%22%3A%22Discord%20bot%20token%22%2C%22password%22%3Atrue%7D%5D&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40pasympa%2Fdiscord-mcp%22%5D%2C%22env%22%3A%7B%22DISCORD_TOKEN%22%3A%22%24%7Binput%3Adiscord_token%7D%22%7D%7D&quality=insiders)
-[![Install in Cursor](.github/assets/install-cursor.svg)](https://cursor.com/install-mcp?name=discord&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBwYXN5bXBhL2Rpc2NvcmQtbWNwIl0sImVudiI6eyJESVNDT1JEX1RPS0VOIjoiWU9VUl9CT1RfVE9LRU4ifX0%3D)
-[![Install in Claude Desktop](.github/assets/install-claude-desktop.svg)](https://github.com/PaSympa/discord-mcp/releases/latest/download/discord-mcp.mcpb)
+[![Install in VS Code](../../.github/assets/install-vscode.svg)](https://vscode.dev/redirect/mcp/install?name=discord&inputs=%5B%7B%22type%22%3A%22promptString%22%2C%22id%22%3A%22discord_token%22%2C%22description%22%3A%22Discord%20bot%20token%22%2C%22password%22%3Atrue%7D%5D&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40pasympa%2Fdiscord-mcp%22%5D%2C%22env%22%3A%7B%22DISCORD_TOKEN%22%3A%22%24%7Binput%3Adiscord_token%7D%22%7D%7D)
+[![Install in VS Code Insiders](../../.github/assets/install-vscode-insiders.svg)](https://insiders.vscode.dev/redirect/mcp/install?name=discord&inputs=%5B%7B%22type%22%3A%22promptString%22%2C%22id%22%3A%22discord_token%22%2C%22description%22%3A%22Discord%20bot%20token%22%2C%22password%22%3Atrue%7D%5D&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40pasympa%2Fdiscord-mcp%22%5D%2C%22env%22%3A%7B%22DISCORD_TOKEN%22%3A%22%24%7Binput%3Adiscord_token%7D%22%7D%7D&quality=insiders)
+[![Install in Cursor](../../.github/assets/install-cursor.svg)](https://cursor.com/install-mcp?name=discord&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBwYXN5bXBhL2Rpc2NvcmQtbWNwIl0sImVudiI6eyJESVNDT1JEX1RPS0VOIjoiWU9VUl9CT1RfVE9LRU4ifX0%3D)
+[![Install in Claude Desktop](../../.github/assets/install-claude-desktop.svg)](https://github.com/PaSympa/discord-mcp/releases/latest/download/discord-mcp.mcpb)
 
-[English](README.md) · **Tiếng Việt**
+[English](../../README.md) · **Tiếng Việt**
 
 </div>
 
-> Đây là bản dịch tiếng Việt của [README.md](README.md). Bản tiếng Anh là bản gốc: nếu hai bản khác nhau, hãy theo bản tiếng Anh.
+> Đây là bản dịch tiếng Việt của [README.md](../../README.md), dịch từ nội dung tiếng Anh của v2.7.1. Bản tiếng Anh là bản gốc: nếu hai bản khác nhau, hãy theo bản tiếng Anh.
 
 **discord-mcp** kết nối Claude, Codex, Cursor, VS Code và mọi MCP client khác với máy chủ Discord của bạn thông qua bot do chính bạn sở hữu. Bạn chỉ cần hỏi bằng ngôn ngữ tự nhiên: trợ lý AI sẽ đọc kênh, trả lời, kiểm duyệt, quản lý role, kênh, forum và sự kiện, với 108 tool phía sau.
 
 ## Xem thực tế
 
 <p align="center">
-  <a href="https://pasympa.github.io/discord-mcp/assets/demo-full.mp4"><img src=".github/assets/demo.webp" alt="Claude Code xem trước việc dọn bốn tin nhắn spam trong #general bằng một lần chạy thử liệt kê ID của chúng, hỏi bạn xác nhận, rồi chỉ xóa đúng các ID đó, trong khi tin nhắn được đăng sau lần xem trước vẫn còn nguyên" width="100%"></a>
+  <a href="https://pasympa.github.io/discord-mcp/assets/demo-full.mp4"><img src="../../.github/assets/demo.webp" alt="Claude Code xem trước việc dọn bốn tin nhắn spam trong #general bằng một lần chạy thử liệt kê ID của chúng, hỏi bạn xác nhận, rồi chỉ xóa đúng các ID đó, trong khi tin nhắn được đăng sau lần xem trước vẫn còn nguyên" width="100%"></a>
 </p>
 
 <p align="center">
-  <a href="https://pasympa.github.io/discord-mcp/assets/demo-full.mp4"><img src=".github/assets/demo-makeover.webp" alt="Một prompt biến máy chủ Discord mới tinh thành các danh mục, kênh có tên kèm emoji và role có màu, rồi prompt thứ hai đăng một embed chào mừng giải thích từng role" width="100%"></a>
+  <a href="https://pasympa.github.io/discord-mcp/assets/demo-full.mp4"><img src="../../.github/assets/demo-makeover.webp" alt="Một prompt biến máy chủ Discord mới tinh thành các danh mục, kênh có tên kèm emoji và role có màu, rồi prompt thứ hai đăng một embed chào mừng giải thích từng role" width="100%"></a>
 </p>
 
 <p align="center"><a href="https://pasympa.github.io/discord-mcp/assets/demo-full.mp4">Xem bản demo đầy đủ dài một phút</a>: một máy chủ trống được dựng lại chỉ với ba prompt, rồi dọn spam có bước bạn xác nhận.</p>
@@ -276,7 +276,7 @@ Endpoint là `http://127.0.0.1:3000/mcp`. Mọi request phải mang header `Auth
 
 Token này là tĩnh: không có OAuth, nên chế độ này nằm ngoài đặc tả ủy quyền của MCP. ChatGPT connector cần OAuth 2.1 hoặc Secure MCP Tunnel của OpenAI, vì vậy chế độ này không dành cho ChatGPT.
 
-Trong Docker, server phải lắng nghe trên `0.0.0.0` bên trong container. Chỉ publish cổng trên loopback của máy chủ:
+Trong Docker, server phải lắng nghe trên `0.0.0.0` bên trong container. Chỉ publish cổng trên loopback của máy host:
 
 ```bash
 docker run --rm -p 127.0.0.1:3000:3000 \
@@ -620,10 +620,10 @@ Catalog ghim phiên bản cần 2.7.0 trở lên, chẳng hạn `npx -y @pasympa
 
 ## Đóng góp
 
-Mọi đóng góp đều được hoan nghênh. [CONTRIBUTING.vi.md](CONTRIBUTING.vi.md) nói về cách tổ chức module, tiêu chuẩn chất lượng của định nghĩa tool và quy trình phát hành. Hãy báo cáo lỗ hổng bảo mật theo hướng dẫn trong [SECURITY.vi.md](SECURITY.vi.md).
+Mọi đóng góp đều được hoan nghênh. [CONTRIBUTING.md](CONTRIBUTING.md) nói về cách tổ chức module, tiêu chuẩn chất lượng của định nghĩa tool và quy trình phát hành. Hãy báo cáo lỗ hổng bảo mật theo hướng dẫn trong [SECURITY.md](SECURITY.md).
 
 ## Giấy phép
 
-MIT, xem [LICENSE](LICENSE). discord-mcp là một dự án mã nguồn mở độc lập, không liên kết với hay được Discord Inc. bảo trợ.
+MIT, xem [LICENSE](../../LICENSE). discord-mcp là một dự án mã nguồn mở độc lập, không liên kết với hay được Discord Inc. bảo trợ.
 
 Biểu tượng VS Code và VS Code Insiders: [Codicons](https://github.com/microsoft/vscode-codicons) © Microsoft Corporation, cấp phép theo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

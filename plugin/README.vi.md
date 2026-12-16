@@ -1,6 +1,6 @@
 # discord-mcp
 
-> Đây là bản dịch tiếng Việt của [README.md](README.md). Bản tiếng Anh là bản gốc: nếu hai bản khác nhau, hãy theo bản tiếng Anh.
+> Đây là bản dịch tiếng Việt của [README.md](README.md), dịch từ nội dung tiếng Anh của v2.7.1. Bản tiếng Anh là bản gốc: nếu hai bản khác nhau, hãy theo bản tiếng Anh.
 
 Quản trị và kiểm duyệt một máy chủ Discord từ Claude Code thông qua bot do bạn sở hữu. Plugin chạy server discord-mcp từ npm, được ghim theo phiên bản của plugin, và thêm hai skill.
 
@@ -31,8 +31,8 @@ Từ shell, `claude plugin install discord-mcp --marketplace PaSympa/discord-mcp
 Các thiết lập:
 
 - Toolsets: giới hạn các tool trong những lĩnh vực bạn cần, chẳng hạn `discovery,messages`.
-- Chế độ chỉ-đọc: chỉ mở các tool không thay đổi gì.
-- Xác nhận các lệnh có tính hủy diệt: hỏi bạn trước khi gọi thật sáu tool mặc định chạy thử, khi Claude Code hỗ trợ form. Hãy tắt nó cho những lần chạy không có ai để trả lời, chẳng hạn `claude -p` mà không có hook `Elicitation`.
+- Read-only mode (chế độ chỉ-đọc): chỉ mở các tool không thay đổi gì.
+- Confirm destructive calls (xác nhận các lệnh có tính hủy diệt): hỏi bạn trước khi gọi thật sáu tool mặc định chạy thử, khi Claude Code hỗ trợ form. Hãy tắt nó cho những lần chạy không có ai để trả lời, chẳng hạn `claude -p` mà không có hook `Elicitation`.
 - Allowed guilds: từ chối mọi lệnh gọi nhắm tới một ID máy chủ bạn không liệt kê, và mọi DM gửi tới người dùng không phải thành viên của máy chủ nào trong danh sách.
 - Intent Message Content và Server Members: tắt chúng nếu chúng đang tắt trong Developer Portal.
 - Upload folders: cho phép các tool gửi tin đính kèm file từ những thư mục này theo path, chẳng hạn `/home/me/discord-uploads`. Để trống thì từ chối mọi path, còn file base64 vẫn dùng được.
@@ -42,7 +42,7 @@ Nếu bạn đã thêm discord-mcp bằng `claude mcp add`, hãy xóa mục đó
 ## Skill
 
 - `/discord-mcp:channel-digest` tóm tắt một kênh, thread hoặc forum: các chủ đề, quyết định, câu hỏi còn mở và những tin nhắn cần kiểm duyệt viên xử lý. Nó chỉ đăng bản tóm tắt sau khi bạn duyệt nội dung.
-- `/discord-mcp:moderation-sweep` rà soát một kênh để tìm spam, lừa đảo, raid và lạm dụng, rồi đề xuất các hành động được đánh số. Không có gì được áp dụng trước khi bạn duyệt, và các hành động hàng loạt luôn được chạy thử trước.
+- `/discord-mcp:moderation-sweep` rà soát một kênh để tìm spam, lừa đảo, raid và lạm dụng, rồi đề xuất các hành động được đánh số. Không có gì được áp dụng trước khi bạn duyệt, và các hành động hàng loạt được chạy thử trước.
 
 ## Prompt ví dụ
 
@@ -61,7 +61,7 @@ Những gì Claude đọc từ Discord đi vào cuộc trò chuyện của bạn
 
 ## An toàn
 
-Bot chỉ làm được những gì quyền Discord của nó cho phép. Xóa hàng loạt, ban hàng loạt, thêm và gỡ role hàng loạt, loại thành viên không hoạt động và xóa kênh đều chạy thử trừ khi bạn xác nhận. Khi Claude Code hiển thị được form, một lệnh gọi thật tới một trong số đó cũng hỏi bạn xác nhận trong form trước, trừ khi bạn tắt Xác nhận các lệnh có tính hủy diệt. Mọi tool đều khai báo nó là chỉ-đọc hay có tính hủy diệt.
+Bot chỉ làm được những gì quyền Discord của nó cho phép. Xóa hàng loạt, ban hàng loạt, thêm và gỡ role hàng loạt, loại thành viên không hoạt động và xóa kênh đều chạy thử trừ khi bạn xác nhận. Khi Claude Code hiển thị được form, một lệnh gọi thật tới một trong số đó cũng hỏi bạn xác nhận trong form trước, trừ khi bạn tắt Confirm destructive calls. Mọi tool đều khai báo nó là chỉ-đọc hay có tính hủy diệt.
 
 ## Liên kết
 

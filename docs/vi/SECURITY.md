@@ -1,6 +1,6 @@
 # Chính sách bảo mật
 
-> Đây là bản dịch tiếng Việt của [SECURITY.md](SECURITY.md). Bản tiếng Anh là bản gốc: nếu hai bản khác nhau, hãy theo bản tiếng Anh.
+> Đây là bản dịch tiếng Việt của [SECURITY.md](../../SECURITY.md), dịch từ nội dung tiếng Anh của v2.7.1. Bản tiếng Anh là bản gốc: nếu hai bản khác nhau, hãy theo bản tiếng Anh.
 
 ## Báo cáo lỗ hổng bảo mật
 
@@ -27,7 +27,7 @@ Mặc định, server nói chuyện MCP qua stdio và không mở cổng nào. `
 - Token này là tĩnh: không có OAuth. Server nói HTTP thuần. Tuyệt đối không publish cổng ra Internet. Để truy cập từ máy khác, hãy đặt nó sau một reverse proxy hoặc một tunnel có kết thúc TLS.
 - `path` của một file cục bộ bị từ chối, kể cả khi đã đặt `DISCORD_UPLOAD_DIRS`, trừ khi có `DISCORD_UPLOAD_OVER_HTTP=true`. Nếu không, mọi người giữ token đều có thể đăng các file trong những thư mục đó lên Discord.
 
-Chi tiết: mục [Bảo mật khi chạy qua HTTP](https://github.com/PaSympa/discord-mcp/blob/main/README.vi.md#bảo-mật-khi-chạy-qua-http) trong README.
+Chi tiết: mục [Bảo mật khi chạy qua HTTP](https://github.com/PaSympa/discord-mcp/blob/main/docs/vi/README.md#bảo-mật-khi-chạy-qua-http) trong README.
 
 ## File cục bộ
 

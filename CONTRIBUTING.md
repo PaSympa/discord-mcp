@@ -96,6 +96,10 @@ CI runs `npm run lint`, `npm run format:check`, `npm run build` and `npm test` o
 
 The docs site at https://pasympa.github.io/discord-mcp/ is generated from `README.md`, `site/content.json` and the tool definitions. `.github/workflows/pages.yml` rebuilds and deploys it on every push to `main`, so a merged change to the README or a tool shows up there without a release.
 
+## Translations
+
+`README.md`, `CONTRIBUTING.md`, `SECURITY.md` and `plugin/README.md` are the English source. Each has a Vietnamese translation next to it with the `.vi.md` suffix. The docs site reads `README.md` only. A pull request that changes the English docs does not have to update a translation; the translator catches up later, and where the two differ, the English text wins.
+
 ## Pull Requests
 
 1. Fork the repository

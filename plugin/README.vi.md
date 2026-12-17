@@ -1,6 +1,6 @@
 # discord-mcp
 
-> Đây là bản dịch tiếng Việt của [README.md](README.md), dịch từ nội dung tiếng Anh của v2.7.1. Bản tiếng Anh là bản gốc: nếu hai bản khác nhau, hãy theo bản tiếng Anh.
+> Đây là bản dịch tiếng Việt của [README.md](README.md), dịch từ nội dung tiếng Anh trên `main` tại `a0876dc` (2026-12-15, sau v2.7.1). Bản tiếng Anh là bản gốc: nếu hai bản khác nhau, hãy theo bản tiếng Anh.
 
 Quản trị và kiểm duyệt một máy chủ Discord từ Claude Code thông qua bot do bạn sở hữu. Plugin chạy server discord-mcp từ npm, được ghim theo phiên bản của plugin, và thêm hai skill.
 

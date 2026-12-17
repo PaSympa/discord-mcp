@@ -1,6 +1,6 @@
 # Đóng góp
 
-> Đây là bản dịch tiếng Việt của [CONTRIBUTING.md](../../CONTRIBUTING.md), dịch từ nội dung tiếng Anh của v2.7.1. Bản tiếng Anh là bản gốc: nếu hai bản khác nhau, hãy theo bản tiếng Anh. Phần mã, lệnh, tên file và tên biến được giữ nguyên.
+> Đây là bản dịch tiếng Việt của [CONTRIBUTING.md](../../CONTRIBUTING.md), dịch từ nội dung tiếng Anh trên `main` tại `a0876dc` (2026-12-15, sau v2.7.1). Bản tiếng Anh là bản gốc: nếu hai bản khác nhau, hãy theo bản tiếng Anh. Phần mã, lệnh, tên file và tên biến được giữ nguyên.
 
 Cảm ơn bạn đã quan tâm đến việc đóng góp cho discord-mcp!
 

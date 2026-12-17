@@ -21,7 +21,7 @@
 
 </div>
 
-> Đây là bản dịch tiếng Việt của [README.md](../../README.md), dịch từ nội dung tiếng Anh của v2.7.1. Bản tiếng Anh là bản gốc: nếu hai bản khác nhau, hãy theo bản tiếng Anh.
+> Đây là bản dịch tiếng Việt của [README.md](../../README.md), dịch từ nội dung tiếng Anh trên `main` tại `a0876dc` (2026-12-15, sau v2.7.1). Bản tiếng Anh là bản gốc: nếu hai bản khác nhau, hãy theo bản tiếng Anh.
 
 **discord-mcp** kết nối Claude, Codex, Cursor, VS Code và mọi MCP client khác với máy chủ Discord của bạn thông qua bot do chính bạn sở hữu. Bạn chỉ cần hỏi bằng ngôn ngữ tự nhiên: trợ lý AI sẽ đọc kênh, trả lời, kiểm duyệt, quản lý role, kênh, forum và sự kiện, với 108 tool phía sau.
 

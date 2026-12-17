@@ -1,6 +1,6 @@
 # Chính sách bảo mật
 
-> Đây là bản dịch tiếng Việt của [SECURITY.md](../../SECURITY.md), dịch từ nội dung tiếng Anh của v2.7.1. Bản tiếng Anh là bản gốc: nếu hai bản khác nhau, hãy theo bản tiếng Anh.
+> Đây là bản dịch tiếng Việt của [SECURITY.md](../../SECURITY.md), dịch từ nội dung tiếng Anh trên `main` tại `a0876dc` (2026-12-15, sau v2.7.1). Bản tiếng Anh là bản gốc: nếu hai bản khác nhau, hãy theo bản tiếng Anh.
 
 ## Báo cáo lỗ hổng bảo mật
 

@@ -48,7 +48,7 @@ Si vous avez déjà ajouté discord-mcp avec `claude mcp add`, supprimez cette e
 
 - « Résume ce qui s'est passé dans #support cette semaine et liste les questions restées sans réponse. »
 - « Un raid de spam vient de toucher #general. Prévisualise le nettoyage, puis supprime le spam. »
-- « Montre-moi tous les rôles qui ont Administrator et tous les salons où @everyone se voit refuser View Channel. »
+- « Montre-moi tous les rôles qui ont la permission Administrateur et tous les salons où @everyone se voit refuser Voir les salons. »
 - « Programme un appel communautaire vendredi prochain à 20 h et annonce-le dans #announcements. »
 
 ## Données et vie privée

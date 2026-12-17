@@ -561,7 +561,7 @@ Un catalogue qui fixe une version demande la 2.7.0 ou plus récente, par exemple
 | `discord_create_scheduled_event` | Créer un événement vocal, de conférence (stage) ou externe         |
 | `discord_edit_scheduled_event`   | Modifier un événement programmé existant                           |
 | `discord_delete_scheduled_event` | Supprimer un événement programmé                                   |
-| `discord_get_event_subscribers`  | Obtenir les utilisateurs qui ont choisi « Interested » (intéressé) |
+| `discord_get_event_subscribers`  | Obtenir les utilisateurs qui ont choisi « Intéressé » (Interested) |
 | `discord_create_event_invite`    | Créer une invitation liée à un événement                           |
 
 </details>

@@ -99,7 +99,7 @@ Site tài liệu tại https://pasympa.github.io/discord-mcp/ được sinh từ
 
 ## Bản dịch
 
-`README.md`, `CONTRIBUTING.md`, `SECURITY.md` và `plugin/README.md` là bản gốc bằng tiếng Anh. Bản dịch tiếng Việt của ba file ở thư mục gốc nằm trong `docs/vi/`; bản dịch của `plugin/README.md` là `plugin/README.vi.md`. Mỗi bản dịch ghi ở đầu file phiên bản của nội dung tiếng Anh mà nó dịch từ đó. Site tài liệu chỉ đọc `README.md`. Một pull request thay đổi tài liệu tiếng Anh không bắt buộc phải cập nhật bản dịch.
+`README.md`, `CONTRIBUTING.md`, `SECURITY.md` và `plugin/README.md` là bản gốc bằng tiếng Anh. Bản dịch tiếng Việt và tiếng Pháp của ba file ở thư mục gốc nằm trong `docs/vi/` và `docs/fr/`; bản dịch của `plugin/README.md` là `plugin/README.vi.md` và `plugin/README.fr.md`. Mỗi bản dịch ghi ở đầu file phiên bản của nội dung tiếng Anh mà nó dịch từ đó. Site tài liệu chỉ đọc `README.md`. Một pull request thay đổi tài liệu tiếng Anh không bắt buộc phải cập nhật bản dịch.
 
 Khi hai bản khác nhau thì bản tiếng Anh được ưu tiên.
 

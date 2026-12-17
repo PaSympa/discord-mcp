@@ -98,7 +98,7 @@ The docs site at https://pasympa.github.io/discord-mcp/ is generated from `READM
 
 ## Translations
 
-`README.md`, `CONTRIBUTING.md`, `SECURITY.md` and `plugin/README.md` are the English source. The Vietnamese translations of the first three are in `docs/vi/`, and `plugin/README.vi.md` translates the plugin README. Each translation names, at the top, the version of the English text it was translated from. The docs site reads `README.md` only. A pull request that changes the English docs does not have to update a translation.
+`README.md`, `CONTRIBUTING.md`, `SECURITY.md` and `plugin/README.md` are the English source. The Vietnamese and French translations of the first three are in `docs/vi/` and `docs/fr/`, and `plugin/README.vi.md` and `plugin/README.fr.md` translate the plugin README. Each translation names, at the top, the version of the English text it was translated from. The docs site reads `README.md` only. A pull request that changes the English docs does not have to update a translation.
 
 Where the two differ, the English text wins.
 

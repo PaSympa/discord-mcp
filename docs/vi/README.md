@@ -23,7 +23,7 @@
 
 > Đây là bản dịch tiếng Việt của [README.md](../../README.md), dịch từ nội dung tiếng Anh trên `main` tại `a0876dc` (2026-12-15, sau v2.7.1). Bản tiếng Anh là bản gốc: nếu hai bản khác nhau, hãy theo bản tiếng Anh.
 
-**discord-mcp** kết nối Claude, Codex, Cursor, VS Code và mọi MCP client khác với máy chủ Discord của bạn thông qua bot do chính bạn sở hữu. Bạn chỉ cần hỏi bằng ngôn ngữ tự nhiên: trợ lý AI sẽ đọc kênh, trả lời, kiểm duyệt, quản lý role, kênh, forum và sự kiện, với 108 tool phía sau.
+**discord-mcp** kết nối Claude, Codex, Cursor, VS Code và mọi MCP client khác với máy chủ Discord của bạn thông qua bot do chính bạn sở hữu. Bạn chỉ cần hỏi bằng ngôn ngữ tự nhiên: trợ lý AI sẽ đọc kênh, trả lời, kiểm duyệt, quản lý role, kênh, forum và sự kiện, với 109 tool phía sau.
 
 ## Xem thực tế
 
@@ -84,15 +84,15 @@ Bạn cũng có thể cài một lần bằng `npm i -g @pasympa/discord-mcp`, l
 
 ## Chỉ mở những gì bạn cần
 
-Bộ đầy đủ 108 tool tốn khoảng 45k token ngữ cảnh khi client nạp hết. Đa số trợ lý chỉ cần một phần nhỏ: hãy đặt `DISCORD_MCP_TOOLSETS` thành các toolset bạn muốn.
+Bộ đầy đủ 109 tool tốn khoảng 47k token ngữ cảnh khi client nạp hết. Đa số trợ lý chỉ cần một phần nhỏ: hãy đặt `DISCORD_MCP_TOOLSETS` thành các toolset bạn muốn.
 
 | Hồ sơ                 | `DISCORD_MCP_TOOLSETS`                           | Số tool | Ngữ cảnh   |
 | --------------------- | ------------------------------------------------ | ------- | ---------- |
-| Tất cả (mặc định)     | không đặt                                        | 108     | ~45k token |
-| Trợ lý trò chuyện     | `discovery,messages`                             | 27      | ~15k token |
-| Quản lý cộng đồng     | `discovery,messages,forums,scheduled_events`     | 44      | ~22k token |
-| Kiểm duyệt viên       | `discovery,members,moderation,roles,permissions` | 34      | ~12k token |
-| Kiểm toán và thống kê | `discovery,stats,moderation`                     | 6       | ~2k token  |
+| Tất cả (mặc định)     | không đặt                                        | 109     | ~47k token |
+| Trợ lý trò chuyện     | `discovery,messages`                             | 28      | ~15k token |
+| Quản lý cộng đồng     | `discovery,messages,forums,scheduled_events`     | 45      | ~23k token |
+| Kiểm duyệt viên       | `discovery,members,moderation,roles,permissions` | 35      | ~13k token |
+| Kiểm toán và thống kê | `discovery,stats,moderation`                     | 7       | ~3k token  |
 
 ```json
 "env": {
@@ -103,7 +103,7 @@ Bộ đầy đủ 108 tool tốn khoảng 45k token ngữ cảnh khi client nạ
 
 Dung lượng ngữ cảnh được đo trên phản hồi `tools/list` (số byte chia 4). Các toolset: `discovery`, `messages`, `channels`, `permissions`, `members` (gồm kick, ban và timeout), `roles`, `moderation` (nhật ký kiểm toán), `screening`, `stats`, `forums`, `webhooks`, `scheduled_events`, `invites`, `dm`, `polls`. Một toolset mang theo cả module của nó, kể cả các tool có tính hủy diệt; một tên không tồn tại sẽ khiến server dừng ngay khi khởi động thay vì mở toàn bộ tool.
 
-Đặt `DISCORD_MCP_READ_ONLY=true` để chỉ giữ 37 tool được đánh dấu `readOnlyHint: true`, khoảng 15k token. Biến này thu hẹp `DISCORD_MCP_TOOLSETS` chứ không thay thế nó: `discovery,messages` khi đó chỉ mở 11 tool, khoảng 6k token. Nếu lựa chọn không còn tool chỉ-đọc nào, ví dụ chỉ có `channels`, server sẽ dừng khi khởi động.
+Đặt `DISCORD_MCP_READ_ONLY=true` để chỉ giữ 38 tool được đánh dấu `readOnlyHint: true`, khoảng 16k token. Biến này thu hẹp `DISCORD_MCP_TOOLSETS` chứ không thay thế nó: `discovery,messages` khi đó chỉ mở 12 tool, khoảng 6k token. Nếu lựa chọn không còn tool chỉ-đọc nào, ví dụ chỉ có `channels`, server sẽ dừng khi khởi động.
 
 ## An toàn
 
@@ -393,17 +393,18 @@ Catalog ghim phiên bản cần 2.7.0 trở lên, chẳng hạn `npx -y @pasympa
 
 ## Tool
 
-108 tool trong 15 toolset. Mỗi tool tự ghi rõ quyền cần có, tác dụng phụ và dạng dữ liệu trả về trong phần mô tả của nó.
+109 tool trong 15 toolset. Mỗi tool tự ghi rõ quyền cần có, tác dụng phụ và dạng dữ liệu trả về trong phần mô tả của nó.
 
 <details>
-<summary><strong>Discovery</strong> (4 tool)</summary>
+<summary><strong>Discovery</strong> (5 tool)</summary>
 
-| Tool                           | Mô tả                                                                 |
-| ------------------------------ | --------------------------------------------------------------------- |
-| `discord_list_guilds`          | Liệt kê mọi máy chủ mà bot đang kết nối                               |
-| `discord_get_guild_info`       | Lấy thông tin chi tiết của guild (tên, thành viên, kênh, role, boost) |
-| `discord_list_channels`        | Liệt kê mọi kênh trong một guild, nhóm theo danh mục                  |
-| `discord_find_channel_by_name` | Tìm kênh theo tên (khớp một phần)                                     |
+| Tool                           | Mô tả                                                                              |
+| ------------------------------ | ---------------------------------------------------------------------------------- |
+| `discord_list_guilds`          | Liệt kê mọi máy chủ mà bot đang kết nối                                            |
+| `discord_get_guild_info`       | Lấy thông tin chi tiết của guild (tên, thành viên, kênh, role, boost)              |
+| `discord_list_channels`        | Liệt kê mọi kênh trong một guild, nhóm theo danh mục                               |
+| `discord_find_channel_by_name` | Tìm kênh theo tên (khớp một phần)                                                  |
+| `discord_get_channel_info`     | Lấy cài đặt của một kênh hoặc thread (chủ đề, slowmode, NSFW, giới hạn người dùng) |
 
 </details>
 
@@ -453,15 +454,15 @@ Catalog ghim phiên bản cần 2.7.0 trở lên, chẳng hạn `npx -y @pasympa
 <details>
 <summary><strong>Channels</strong> (7 tool)</summary>
 
-| Tool                                  | Mô tả                                      |
-| ------------------------------------- | ------------------------------------------ |
-| `discord_create_channel`              | Tạo kênh văn bản, kênh thoại hoặc danh mục |
-| `discord_delete_channel`              | Xóa một kênh                               |
-| `discord_edit_channel`                | Sửa tên, chủ đề, slowmode, cờ NSFW         |
-| `discord_move_channel`                | Chuyển kênh vào/ra khỏi một danh mục       |
-| `discord_clone_channel`               | Nhân bản kênh cùng các quyền của nó        |
-| `discord_set_channel_position`        | Đặt vị trí hiển thị trong một danh mục     |
-| `discord_follow_announcement_channel` | Theo dõi một kênh thông báo                |
+| Tool                                  | Mô tả                                                   |
+| ------------------------------------- | ------------------------------------------------------- |
+| `discord_create_channel`              | Tạo kênh văn bản, kênh thoại hoặc danh mục              |
+| `discord_delete_channel`              | Xóa một kênh                                            |
+| `discord_edit_channel`                | Sửa tên, chủ đề, slowmode, cờ NSFW, giới hạn người dùng |
+| `discord_move_channel`                | Chuyển kênh vào/ra khỏi một danh mục                    |
+| `discord_clone_channel`               | Nhân bản kênh cùng các quyền của nó                     |
+| `discord_set_channel_position`        | Đặt vị trí hiển thị trong một danh mục                  |
+| `discord_follow_announcement_channel` | Theo dõi một kênh thông báo                             |
 
 </details>
 

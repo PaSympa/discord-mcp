@@ -21,7 +21,7 @@
 
 </div>
 
-**discord-mcp** connects Claude, Codex, Cursor, VS Code and any other MCP client to your Discord server through your own bot. Ask in plain language: your assistant reads channels, answers, moderates, and manages roles, channels, forums and events, with 108 tools behind it.
+**discord-mcp** connects Claude, Codex, Cursor, VS Code and any other MCP client to your Discord server through your own bot. Ask in plain language: your assistant reads channels, answers, moderates, and manages roles, channels, forums and events, with 109 tools behind it.
 
 ## See it in action
 
@@ -82,15 +82,15 @@ You can also install it once with `npm i -g @pasympa/discord-mcp`, which adds a 
 
 ## Expose only what you need
 
-The full set of 108 tools costs about 45k tokens of context when a client loads them all. Most assistants need a fraction of it: set `DISCORD_MCP_TOOLSETS` to the toolsets you want.
+The full set of 109 tools costs about 47k tokens of context when a client loads them all. Most assistants need a fraction of it: set `DISCORD_MCP_TOOLSETS` to the toolsets you want.
 
 | Profile              | `DISCORD_MCP_TOOLSETS`                           | Tools | Context     |
 | -------------------- | ------------------------------------------------ | ----- | ----------- |
-| Everything (default) | unset                                            | 108   | ~45k tokens |
-| Chat assistant       | `discovery,messages`                             | 27    | ~15k tokens |
-| Community manager    | `discovery,messages,forums,scheduled_events`     | 44    | ~22k tokens |
-| Moderator            | `discovery,members,moderation,roles,permissions` | 34    | ~12k tokens |
-| Audit and stats      | `discovery,stats,moderation`                     | 6     | ~2k tokens  |
+| Everything (default) | unset                                            | 109   | ~47k tokens |
+| Chat assistant       | `discovery,messages`                             | 28    | ~15k tokens |
+| Community manager    | `discovery,messages,forums,scheduled_events`     | 45    | ~23k tokens |
+| Moderator            | `discovery,members,moderation,roles,permissions` | 35    | ~13k tokens |
+| Audit and stats      | `discovery,stats,moderation`                     | 7     | ~3k tokens  |
 
 ```json
 "env": {
@@ -101,7 +101,7 @@ The full set of 108 tools costs about 45k tokens of context when a client loads 
 
 Context sizes are measured on the `tools/list` response (bytes divided by 4). Toolsets: `discovery`, `messages`, `channels`, `permissions`, `members` (includes kick, ban and timeout), `roles`, `moderation` (the audit log), `screening`, `stats`, `forums`, `webhooks`, `scheduled_events`, `invites`, `dm`, `polls`. A toolset brings its whole module, destructive tools included; an unknown name stops the server at startup instead of exposing everything.
 
-Set `DISCORD_MCP_READ_ONLY=true` to keep only the 37 tools annotated `readOnlyHint: true`, about 15k tokens. It narrows `DISCORD_MCP_TOOLSETS` instead of replacing it: `discovery,messages` then exposes 11 tools, about 6k tokens. A selection with no read-only tool left, such as `channels` alone, stops the server at startup.
+Set `DISCORD_MCP_READ_ONLY=true` to keep only the 38 tools annotated `readOnlyHint: true`, about 16k tokens. It narrows `DISCORD_MCP_TOOLSETS` instead of replacing it: `discovery,messages` then exposes 12 tools, about 6k tokens. A selection with no read-only tool left, such as `channels` alone, stops the server at startup.
 
 ## Safety
 
@@ -391,17 +391,18 @@ A catalog that pins a version needs 2.7.0 or later, such as `npx -y @pasympa/dis
 
 ## Tools
 
-108 tools in 15 toolsets. Each one documents its permissions, side effects and return shape in its description.
+109 tools in 15 toolsets. Each one documents its permissions, side effects and return shape in its description.
 
 <details>
-<summary><strong>Discovery</strong> (4 tools)</summary>
+<summary><strong>Discovery</strong> (5 tools)</summary>
 
-| Tool                           | Description                                                      |
-| ------------------------------ | ---------------------------------------------------------------- |
-| `discord_list_guilds`          | List all servers the bot is connected to                         |
-| `discord_get_guild_info`       | Get detailed guild info (name, members, channels, roles, boosts) |
-| `discord_list_channels`        | List all channels in a guild grouped by category                 |
-| `discord_find_channel_by_name` | Find a channel by name (partial match)                           |
+| Tool                           | Description                                                              |
+| ------------------------------ | ------------------------------------------------------------------------ |
+| `discord_list_guilds`          | List all servers the bot is connected to                                 |
+| `discord_get_guild_info`       | Get detailed guild info (name, members, channels, roles, boosts)         |
+| `discord_list_channels`        | List all channels in a guild grouped by category                         |
+| `discord_find_channel_by_name` | Find a channel by name (partial match)                                   |
+| `discord_get_channel_info`     | Get a channel's or thread's settings (topic, slowmode, NSFW, user limit) |
 
 </details>
 
@@ -451,15 +452,15 @@ A catalog that pins a version needs 2.7.0 or later, such as `npx -y @pasympa/dis
 <details>
 <summary><strong>Channels</strong> (7 tools)</summary>
 
-| Tool                                  | Description                              |
-| ------------------------------------- | ---------------------------------------- |
-| `discord_create_channel`              | Create a text, voice channel or category |
-| `discord_delete_channel`              | Delete a channel                         |
-| `discord_edit_channel`                | Edit name, topic, slowmode, NSFW flag    |
-| `discord_move_channel`                | Move a channel into/out of a category    |
-| `discord_clone_channel`               | Clone a channel with its permissions     |
-| `discord_set_channel_position`        | Set display position within a category   |
-| `discord_follow_announcement_channel` | Follow an announcement channel           |
+| Tool                                  | Description                                       |
+| ------------------------------------- | ------------------------------------------------- |
+| `discord_create_channel`              | Create a text, voice channel or category          |
+| `discord_delete_channel`              | Delete a channel                                  |
+| `discord_edit_channel`                | Edit name, topic, slowmode, NSFW flag, user limit |
+| `discord_move_channel`                | Move a channel into/out of a category             |
+| `discord_clone_channel`               | Clone a channel with its permissions              |
+| `discord_set_channel_position`        | Set display position within a category            |
+| `discord_follow_announcement_channel` | Follow an announcement channel                    |
 
 </details>
 

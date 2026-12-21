@@ -1,8 +1,10 @@
 import { test, mock, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { Routes, SnowflakeUtil } from "discord.js";
 import { ZodError } from "zod";
 import { discord } from "../src/client.js";
 import messages from "../src/tools/messages.js";
+import { rawMessage, stubGet } from "./raw-message.js";
 
 // Every fixture message was sent long before any of them was pinned, so a cursor
 // taken from the wrong field is visible in the assertions below.
@@ -17,36 +19,24 @@ interface PinFixture {
   pinnedAt: string;
 }
 
-/** Stubs the channel lookup and records the options every fetchPins receives. */
-function capturePinFetches(hasMore: boolean, items: PinFixture[]): Record<string, unknown>[] {
-  const calls: Record<string, unknown>[] = [];
+/** Stubs the channel lookup and records the request for each page of pins. */
+function capturePinFetches(hasMore: boolean, items: PinFixture[]) {
   const channel = {
+    id: CHANNEL,
     name: "chan",
     guildId: GUILD,
     guild: { members: { me: null } },
     isDMBased: () => false,
     isTextBased: () => true,
-    messages: {
-      fetchPins: async (options: Record<string, unknown>) => {
-        calls.push(options);
-        return {
-          hasMore,
-          items: items.map(({ id, pinnedAt }) => ({
-            message: {
-              id,
-              author: { id: "555555555555555555", tag: "someone" },
-              content: `pinned ${id}`,
-              createdAt: new Date(SENT_AT),
-              embeds: [],
-            },
-            pinnedAt: new Date(pinnedAt),
-          })),
-        };
-      },
-    },
   };
   mock.method(discord.channels, "fetch", async () => channel as never);
-  return calls;
+  return stubGet({
+    has_more: hasMore,
+    items: items.map(({ id, pinnedAt }) => ({
+      message: rawMessage({ id, content: `pinned ${id}` }),
+      pinned_at: pinnedAt.replace("Z", "000+00:00"),
+    })),
+  });
 }
 
 const fetchPinned = () => messages.handlers.get("discord_fetch_pinned_messages")!;
@@ -59,11 +49,14 @@ function payload(result: { structuredContent?: unknown }): {
   return result.structuredContent as never;
 }
 
+const sentId = (increment: bigint) =>
+  SnowflakeUtil.generate({ timestamp: Date.parse(SENT_AT), increment }).toString();
+
 // Newest-pinned first, which is the order Discord returns.
 const PAGE: PinFixture[] = [
-  { id: "1", pinnedAt: "2026-03-03T00:00:00.000Z" },
-  { id: "2", pinnedAt: "2026-02-02T00:00:00.000Z" },
-  { id: "3", pinnedAt: "2026-01-01T00:00:00.000Z" },
+  { id: sentId(1n), pinnedAt: "2026-03-03T00:00:00.000Z" },
+  { id: sentId(2n), pinnedAt: "2026-02-02T00:00:00.000Z" },
+  { id: sentId(3n), pinnedAt: "2026-01-01T00:00:00.000Z" },
 ];
 
 test("fetch_pinned_messages advertises limit and before as optional additions", () => {
@@ -87,26 +80,22 @@ test("fetch_pinned_messages advertises limit and before as optional additions", 
   assert.equal(schema.properties.limit.default, 50);
 });
 
-test("fetch_pinned_messages sends no cursor and declines the cache by default", async () => {
+test("fetch_pinned_messages sends no cursor by default", async () => {
   const calls = capturePinFetches(false, PAGE);
   await fetchPinned()({ channel_id: CHANNEL });
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].limit, 50);
-  assert.equal(calls[0].cache, false, "pins must not fill the message cache");
-  assert.equal(calls[0].before, undefined);
+  assert.deepEqual(calls, [{ route: Routes.channelMessagesPins(CHANNEL), query: { limit: "50" } }]);
 });
 
 test("fetch_pinned_messages passes before through", async () => {
   const calls = capturePinFetches(false, PAGE);
   await fetchPinned()({ channel_id: CHANNEL, before: "2026-02-02T00:00:00.000Z", limit: 10 });
-  assert.equal(new Date(calls[0].before as string).toISOString(), "2026-02-02T00:00:00.000Z");
-  assert.equal(calls[0].limit, 10);
+  assert.deepEqual(calls[0].query, { limit: "10", before: "2026-02-02T00:00:00.000Z" });
 });
 
 test("fetch_pinned_messages accepts a before with a non-UTC offset", async () => {
   const calls = capturePinFetches(false, PAGE);
   await fetchPinned()({ channel_id: CHANNEL, before: "2026-02-02T02:00:00+02:00" });
-  assert.equal(new Date(calls[0].before as string).toISOString(), "2026-02-02T00:00:00.000Z");
+  assert.equal(calls[0].query.before, "2026-02-02T00:00:00.000Z");
 });
 
 test("fetch_pinned_messages reports the next cursor only when a page was truncated", async () => {

@@ -113,8 +113,6 @@ test("every tool a description names exists and names that tool back", () => {
 test("every tool names a neighbor, apart from the few that have none to be confused with", () => {
   const lonely = [...allReferences()].filter(([, targets]) => targets.size === 0).map(([n]) => n);
   assert.deepEqual(lonely.sort(), [
-    "discord_edit_channel",
-    "discord_fetch_webhook_message",
     "discord_get_audit_log",
     "discord_list_guilds",
     "discord_set_nickname",

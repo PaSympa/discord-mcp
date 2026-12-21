@@ -206,7 +206,7 @@ const tools = [
   defineTool({
     name: "discord_create_forum_post",
     description:
-      "Create a new post (a thread with a starter message) in a forum channel. Requires the Send Messages permission (Discord ignores Create Public Threads for forum posts). Use discord_reply_to_forum to add follow-up messages. Returns the new post's name and thread ID. Find tag IDs with discord_get_forum_tags; for a thread in a text channel, use discord_create_thread.",
+      "Create a new post (a thread with a starter message) in a forum channel. Requires the Send Messages permission (Discord ignores Create Public Threads for forum posts), plus Attach Files for attachments. Use discord_reply_to_forum to add follow-up messages. Returns the new post's name and thread ID. Find tag IDs with discord_get_forum_tags; for a thread in a text channel, use discord_create_thread.",
     annotations: {
       title: "Create forum post",
       readOnlyHint: false,
@@ -351,7 +351,7 @@ const tools = [
   defineTool({
     name: "discord_reply_to_forum",
     description:
-      "Post a follow-up message inside an existing forum post (thread). Requires the Send Messages in Threads permission (shown as 'Send Messages in Posts' for forums). Use discord_create_forum_post to start a new post instead. Returns the new message ID. Works on any thread, not only forum posts, and adds no reply reference: discord_send_message with the thread ID does the same. To quote a message, use discord_reply_message.",
+      "Post a follow-up message inside an existing forum post (thread). Requires the Send Messages in Threads permission (shown as 'Send Messages in Posts' for forums), plus Attach Files for attachments. Use discord_create_forum_post to start a new post instead. Returns the new message ID. Works on any thread, not only forum posts, and adds no reply reference: discord_send_message with the thread ID does the same. To quote a message, use discord_reply_message.",
     annotations: {
       title: "Reply to forum post",
       readOnlyHint: false,

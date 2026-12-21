@@ -146,7 +146,7 @@ const tools = [
   defineTool({
     name: "discord_edit_channel",
     description:
-      "Update a channel's name, topic, slowmode, or NSFW flag. Only provided fields change. This tool sends topic and slowmode for plain text channels only; on every other type, announcement channels included, it ignores them without an error. Requires the Manage Channels permission. Returns a confirmation.",
+      "Update a channel's name, topic, slowmode, or NSFW flag. Only provided fields change. This tool sends topic and slowmode for plain text channels only; on every other type, announcement channels included, it ignores them without an error. Requires the Manage Channels permission. Use discord_move_channel to change its category, or discord_set_channel_position to reorder it. Returns a confirmation.",
     annotations: {
       title: "Edit channel",
       readOnlyHint: false,
@@ -207,7 +207,7 @@ const tools = [
   defineTool({
     name: "discord_move_channel",
     description:
-      "Move a channel into a category, or remove it from its category when category_id is omitted. Requires the Manage Channels permission. Use discord_set_channel_position to reorder within a category. Returns a confirmation.",
+      "Move a channel into a category, or remove it from its category when category_id is omitted. Requires the Manage Channels permission. Use discord_set_channel_position to reorder within a category, or discord_edit_channel to rename it or change its topic. Returns a confirmation.",
     annotations: {
       title: "Move channel",
       readOnlyHint: false,
@@ -259,7 +259,7 @@ const tools = [
   defineTool({
     name: "discord_set_channel_position",
     description:
-      "Set a channel's display order among the channels of its kind in its category. Text, announcement, forum and media channels sort together, voice and stage channels together, and categories among categories. A position equal to or above the number of channels in that group leaves the order unchanged. Use discord_move_channel to change which category it belongs to. Requires the Manage Channels permission. Returns a confirmation.",
+      "Set a channel's display order among the channels of its kind in its category. Text, announcement, forum and media channels sort together, voice and stage channels together, and categories among categories. A position equal to or above the number of channels in that group leaves the order unchanged. Use discord_move_channel to change which category it belongs to, or discord_edit_channel to rename it or change its topic. Requires the Manage Channels permission. Returns a confirmation.",
     annotations: {
       title: "Set channel position",
       readOnlyHint: false,

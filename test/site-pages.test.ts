@@ -1750,7 +1750,8 @@ test("the configuration page lists every README command-line option and the vari
     (m) => ({ flag: m[1], overrides: m[2] }),
   );
   const flags = rows.map((r) => r.flag);
-  for (const flag of ["--toolsets", "--read-only"]) assert.ok(flags.includes(flag), flag);
+  for (const flag of ["--toolsets", "--read-only", "--no-guild-members"])
+    assert.ok(flags.includes(flag), flag);
   const cli = readFileSync(join(__dirname, "..", "src", "cli.ts"), "utf8");
   const html = read("configuration/index.html");
   const options =

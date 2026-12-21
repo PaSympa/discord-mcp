@@ -20,6 +20,7 @@ import {
   type User,
 } from "discord.js";
 import { rejectOnBatchRateLimit } from "./batch.js";
+import { commandLine } from "./cli.js";
 import { SWEEP } from "./constants.js";
 
 /**
@@ -34,7 +35,7 @@ const DISCORD_TOKEN = process.env.DISCORD_TOKEN;
 /** Maximum time to wait for the gateway to reach READY before giving up. */
 const LOGIN_TIMEOUT_MS = 30_000;
 const loginTimeoutMessage = () =>
-  `Discord did not reach READY within ${LOGIN_TIMEOUT_MS / 1000}s. Check the token and that the Server Members / Message Content privileged intents are enabled in the Developer Portal, or disable them via DISCORD_GUILD_MEMBERS=false / DISCORD_MESSAGE_CONTENT=false.`;
+  `Discord did not reach READY within ${LOGIN_TIMEOUT_MS / 1000}s. Check the token and that the Server Members / Message Content privileged intents are enabled in the Developer Portal, or disable them via DISCORD_GUILD_MEMBERS=false (or --no-guild-members) / DISCORD_MESSAGE_CONTENT=false.`;
 
 function loginFailedMessage(err: Error): string {
   const said = `Discord login failed: ${err.message.replace(/\.?$/, ".")}`;
@@ -42,7 +43,7 @@ function loginFailedMessage(err: Error): string {
     return `${said} Set DISCORD_TOKEN to the bot token from the Bot page of the Discord Developer Portal, not the client secret or the public key. Resetting the token there makes the old one invalid.`;
   // Gateway close code 4014, which @discordjs/ws reports as a plain Error with this text.
   if (err.message === "Used disallowed intents")
-    return `${said} Enable the Server Members and Message Content privileged intents on the Bot page of the Discord Developer Portal, or turn off the one you do not want with DISCORD_GUILD_MEMBERS=false or DISCORD_MESSAGE_CONTENT=false.`;
+    return `${said} Enable the Server Members and Message Content privileged intents on the Bot page of the Discord Developer Portal, or turn off the one you do not want with DISCORD_GUILD_MEMBERS=false (or --no-guild-members) or DISCORD_MESSAGE_CONTENT=false.`;
   return said;
 }
 
@@ -59,7 +60,7 @@ function envEnabled(name: string): boolean {
 const REST_TIMEOUT_MS = 15_000;
 
 const messageContentEnabled = envEnabled("DISCORD_MESSAGE_CONTENT");
-const guildMembersEnabled = envEnabled("DISCORD_GUILD_MEMBERS");
+const guildMembersEnabled = !commandLine().noGuildMembers && envEnabled("DISCORD_GUILD_MEMBERS");
 
 export const discord = new Client({
   // No GuildMessages: nothing consumes MessageCreate, yet it caches every message plus

@@ -27,7 +27,7 @@ Read, report, propose, then stop. Change nothing until the user approves numbere
 ## 2. Read
 
 - Call `discord_read_messages` with `limit: 100`. While a page holds 100 messages, page back with `before` set to the oldest message ID received, up to 300 messages. For a period the user gave, start with `since` instead and page forward with `after`.
-- To find one phrase or link across the server, call `discord_search_guild_messages` with `query`.
+- To find one phrase or link across the server, call `discord_search_guild_messages` with `query`; for every link, pass `has: ["link"]` instead. Pass `nextOffset` back as `offset` until it is null.
 - If messages exist but every `content` and embed is empty, the bot cannot see message text: its Message Content intent is off. Say so and stop.
 
 ## 3. Assess

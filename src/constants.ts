@@ -6,6 +6,9 @@ export const MAX_FETCH_LIMIT = 100;
 /** Per-fetch cap for the channel pins endpoint, which is half the usual list cap. */
 export const MAX_PINS_LIMIT = 50;
 
+/** Highest `offset` Discord's message search accepts, so a search reaches 10,000 results at most. */
+export const MAX_SEARCH_OFFSET = 9975;
+
 /**
  * The archived-threads endpoint refuses `limit: 1` with
  * `limit[NUMBER_TYPE_MIN]: int value should be greater than or equal to 2`.

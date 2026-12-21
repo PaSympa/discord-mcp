@@ -8,6 +8,7 @@ import {
   ThreadChannel,
   Message,
   MessageReaction,
+  MessageSearchHasType,
   Routes,
   SnowflakeUtil,
   DiscordAPIError,
@@ -42,6 +43,7 @@ import {
 import {
   MAX_FETCH_LIMIT,
   MAX_PINS_LIMIT,
+  MAX_SEARCH_OFFSET,
   MIN_ARCHIVED_THREAD_LIMIT,
   DEFAULTS,
   AUTO_ARCHIVE_DURATIONS,
@@ -1196,13 +1198,33 @@ const tools = [
   defineTool({
     name: "discord_search_guild_messages",
     description:
-      "Search for messages across all channels in a guild using Discord's native search API. Returns at most 25 messages matching the query with channel context, with no way to page past them. Age-restricted (NSFW) channels are left out. Requires the Read Message History permission and the Message Content privileged intent, enabled in the Developer Portal. While Discord is still building the server's search index, the call fails and says how many seconds to wait. Use discord_search_messages for a substring scan of one channel's last 100 messages. To read the messages around a hit, use discord_read_messages with around.",
+      "Search for messages across all channels in a guild using Discord's native search API. Returns { matches: [...], total, hasMore, nextOffset }, up to 25 matches per call. While hasMore is true pass nextOffset back as `offset`, even after a short or empty page. A null nextOffset with hasMore true means Discord's offset limit is reached: restart at offset 0 with the last id received as `before` (sort newest) or `after` (sort oldest); with sort relevance, narrow the filters. Age-restricted (NSFW) channels are left out. Requires the Read Message History permission and the Message Content privileged intent, enabled in the Developer Portal. While Discord is still building the server's search index, the call fails and says how many seconds to wait. Use discord_search_messages for a substring scan of one channel's last 100 messages. To read the messages around a hit, use discord_read_messages with around.",
     annotations: { title: "Search guild messages", readOnlyHint: true, openWorldHint: true },
     schema: z.object({
       guild_id: guildId,
-      query: z.string().describe("Search query (case-insensitive)."),
+      query: z
+        .string()
+        .optional()
+        .describe("Search query (case-insensitive). Omit to search by filters alone."),
       channel_id: snowflake.optional().describe("Optional. Restrict search to this channel ID."),
       author_id: snowflake.optional().describe("Optional. Only show messages from this user ID."),
+      mentions: snowflake.optional().describe("Only messages that mention this user ID."),
+      has: z
+        .array(z.enum(MessageSearchHasType))
+        .min(1)
+        .optional()
+        .describe(
+          "Keep messages with any of these kinds, minus those with a kind prefixed by -. snapshot: forwarded.",
+        ),
+      pinned: z.boolean().default(false).describe("Only pinned messages. Default false."),
+      before: snowflake
+        .optional()
+        .describe("Only messages older than this message ID; combines with after."),
+      after: snowflake.optional().describe("Only messages newer than this message ID."),
+      sort: z.enum(["newest", "oldest", "relevance"]).default("newest").describe("Default newest."),
+      offset: intIn(0, MAX_SEARCH_OFFSET)
+        .default(0)
+        .describe("Results to skip (0–9975): the previous nextOffset. Default 0."),
       limit: intIn(1, 25).default(25).describe("Max messages to return (1–25). Default 25."),
     }),
     outputSchema: z.object({
@@ -1212,13 +1234,38 @@ const tools = [
           channel_name: z.string(),
         }),
       ),
+      total: z.number().describe("May count just-deleted messages."),
+      hasMore: z.boolean(),
+      nextOffset: z.number().nullable(),
     }),
-    handle: async ({ guild_id, query, channel_id, author_id, limit }) => {
-      const searchParams: Record<string, string> = { content: query, limit: String(limit) };
+    handle: async ({
+      guild_id,
+      query,
+      channel_id,
+      author_id,
+      mentions,
+      has = [],
+      pinned,
+      before,
+      after,
+      sort,
+      offset,
+      limit,
+    }) => {
+      const searchParams: Record<string, string> = { limit: String(limit) };
+      if (query !== undefined) searchParams.content = query;
       if (channel_id) searchParams.channel_id = channel_id;
       if (author_id) searchParams.author_id = author_id;
+      if (mentions) searchParams.mentions = mentions;
+      if (pinned) searchParams.pinned = "true";
+      if (before) searchParams.max_id = before;
+      if (after) searchParams.min_id = after;
+      if (sort === "oldest") searchParams.sort_order = "asc";
+      if (sort === "relevance") searchParams.sort_by = "relevance";
+      if (offset > 0) searchParams.offset = String(offset);
 
       const searchUrlParams = new URLSearchParams(searchParams);
+      for (const kind of has) searchUrlParams.append("has", kind);
       const result = await discord.rest.get(Routes.guildMessagesSearch(guild_id), {
         query: searchUrlParams,
       });
@@ -1243,6 +1290,7 @@ const tools = [
           }>
         >;
         retry_after?: number;
+        total_results?: number;
       };
       // Discord answers 202 with an index-not-ready body that carries no `messages`
       // key while it builds the guild's search index.
@@ -1266,7 +1314,17 @@ const tools = [
         match.channel_name = guild.channels.cache.get(match.channel_id)?.name ?? "unknown";
       }
 
-      return structured({ matches });
+      // Discord takes `limit` entries of its index, then drops the deleted messages among
+      // them: the next page starts `limit` further, whatever this one holds.
+      const next = offset + limit;
+      const total = data.total_results ?? offset + matches.length;
+      const hasMore = next < total;
+      return structured({
+        matches,
+        total,
+        hasMore,
+        nextOffset: hasMore && next <= MAX_SEARCH_OFFSET ? next : null,
+      });
     },
   }),
   defineTool({

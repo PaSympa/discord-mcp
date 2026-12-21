@@ -419,6 +419,7 @@ const tools = [
     description:
       "Read messages from a text channel or thread, oldest-to-newest. Page backwards by re-calling with before set to the id of the oldest message you received, which walks a channel past the 100-message per-call cap. To get one message by ID, pass it as around with limit 1. Requires the View Channel and Read Message History permissions; without Read Message History an empty result fails with an error naming the permission. Returns { messages: [...] } with id, author, content, timestamp, attachment count, pinned flag, and the text of any embeds. Use discord_search_messages or discord_search_guild_messages to filter by keyword, or discord_fetch_pinned_messages for pinned messages only. Use discord_read_dms for the bot's DMs, discord_get_message_attachments for a message's files, or discord_get_forum_post for a forum post's tags and state.",
     annotations: { title: "Read messages", readOnlyHint: true, openWorldHint: true },
+    longResult: true,
     schema: z
       .object({
         channel_id: snowflake.describe("ID (snowflake) of the channel or thread to read from."),

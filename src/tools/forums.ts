@@ -254,6 +254,7 @@ const tools = [
     description:
       "Get a forum post's details (title, archived/locked state, applied tags, message count) plus its recent messages, oldest-to-newest. Read-only. Pass the post's thread_id. Requires the View Channel and Read Message History permissions on the forum; without Read Message History an empty message list fails with an error naming the permission. Returns a JSON object. Find posts with discord_list_forum_threads; to page through a long post, use discord_read_messages with its thread ID.",
     annotations: { title: "Get forum post", readOnlyHint: true, openWorldHint: true },
+    longResult: true,
     schema: z.object({
       thread_id: threadId,
       limit: intIn(1, 100)

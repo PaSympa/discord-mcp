@@ -287,6 +287,7 @@ const tools = [
     description:
       "List the users banned from the server, with their ban reasons. Returns { bans: [...], nextCursor }. A page holds up to 1000 bans; if nextCursor is non-null, pass it back as `after` to fetch the next page. Requires the Ban Members permission (or View Audit Log). Read-only. Lift a ban with discord_unban_member.",
     annotations: { title: "List bans", readOnlyHint: true, openWorldHint: true },
+    longResult: true,
     schema: z.object({
       guild_id: guildId,
       limit: intIn(1, DEFAULTS.MEMBERS_MAX)

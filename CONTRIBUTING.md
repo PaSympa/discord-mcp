@@ -78,6 +78,8 @@ _lowest_-quality tool heavily, so one thin definition drags the whole server's g
   "calling the tool repeatedly with the same arguments will have no additional effect on its
   environment"), and `openWorldHint: true` (every tool calls the Discord API). Add a short
   `title`.
+- **`longResult`**: set it to `true` on a tool whose normal result can pass 50,000 characters. Claude
+  Code then keeps the result in the conversation instead of a file.
 - **Parameters**: give every schema field a `.describe()` with its format and constraints
   (e.g. snowflake, value range, defaults). When the same fields repeat across tools, extract
   them into a shared shape and spread it (see `embedFieldsShape` in `src/embeds.ts`).

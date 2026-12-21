@@ -10,6 +10,7 @@ import {
 import { ensureConnected } from "./client.js";
 import { CONFIRM_TIMEOUT_MS, ConfirmationStop, Confirmations, confirmMode } from "./confirm.js";
 import { formatToolError } from "./errors.js";
+import { serverInstructions } from "./instructions.js";
 import { getAllDefinitions, handleTool, hasTool } from "./tools/index.js";
 import { checkUploadSettings } from "./uploads.js";
 
@@ -73,7 +74,11 @@ export function createServer(
         { src: `${ASSETS}/logo-512.png`, mimeType: "image/png" },
       ],
     },
-    { capabilities: { tools: {} }, inputRequired: { roundTimeoutMs: confirmTimeoutMs } },
+    {
+      capabilities: { tools: {} },
+      instructions: serverInstructions(),
+      inputRequired: { roundTimeoutMs: confirmTimeoutMs },
+    },
   );
 
   server.setRequestHandler("tools/list", async (req) => {

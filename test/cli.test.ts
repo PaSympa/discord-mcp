@@ -12,8 +12,8 @@ import {
 import { readOnlyMode, selectTools } from "../src/tools/index.js";
 
 const root = join(__dirname, "..");
-const SUPPORTED = "Supported options: --toolsets <list>, --read-only, --help.";
-const NONE: CommandLine = { readOnly: false, help: false };
+const SUPPORTED = "Supported options: --toolsets <list>, --read-only, --no-guild-members, --help.";
+const NONE: CommandLine = { readOnly: false, noGuildMembers: false, help: false };
 const KEYS = ["DISCORD_MCP_TOOLSETS", "DISCORD_MCP_READ_ONLY"] as const;
 type Selection = Partial<Record<(typeof KEYS)[number], string>>;
 
@@ -45,12 +45,13 @@ test("settingErrorLine escapes the control characters an echoed value can carry"
   );
 });
 
-test("parseCommandLine reads --toolsets, --read-only and --help", () => {
-  assert.deepEqual(parseCommandLine([]), { toolsets: undefined, readOnly: false, help: false });
-  const both = { toolsets: "discovery,messages", readOnly: true, help: false };
+test("parseCommandLine reads --toolsets, --read-only, --no-guild-members and --help", () => {
+  assert.deepEqual(parseCommandLine([]), { toolsets: undefined, ...NONE });
+  const both = { ...NONE, toolsets: "discovery,messages", readOnly: true };
   assert.deepEqual(parseCommandLine(["--toolsets", "discovery,messages", "--read-only"]), both);
   assert.deepEqual(parseCommandLine(["--read-only", "--toolsets=discovery,messages"]), both);
   assert.equal(parseCommandLine(["--toolsets="]).toolsets, "");
+  assert.equal(parseCommandLine(["--no-guild-members"]).noGuildMembers, true);
   assert.equal(parseCommandLine(["--help"]).help, true);
   assert.equal(parseCommandLine(["-h"]).help, true);
 });
@@ -315,3 +316,27 @@ test(
     );
   },
 );
+
+test("--no-guild-members drops the Server Members intent, whatever the variable holds", async () => {
+  const probe = `require("./src/argv.ts");
+const { discord } = require("./src/client.ts");
+console.log(JSON.stringify(discord.options.intents.toArray()));
+process.exit(0);`;
+  const intents = async (args: string[], guildMembers: string): Promise<string[]> => {
+    const child = spawn(
+      process.execPath,
+      ["--import", "tsx", "-e", probe, "--", "discord-mcp", ...args],
+      {
+        cwd: root,
+        env: { ...process.env, DISCORD_TOKEN: "", DISCORD_GUILD_MEMBERS: guildMembers },
+      },
+    );
+    let out = "";
+    for await (const chunk of child.stdout) out += chunk;
+    return JSON.parse(out);
+  };
+  assert.ok((await intents([], "true")).includes("GuildMembers"));
+  const without = await intents([], "false");
+  assert.ok(!without.includes("GuildMembers"));
+  assert.deepEqual(await intents(["--no-guild-members"], "true"), without);
+});

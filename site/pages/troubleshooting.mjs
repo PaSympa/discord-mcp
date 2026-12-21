@@ -20,7 +20,8 @@ export const QUOTES = {
   dmAllowList: "is not a member of any guild in the DISCORD_ALLOWED_GUILDS allow-list.",
   unknownToolset: "unknown toolset(s)",
   noReadOnly: "leaves no tool to expose: the toolsets in",
-  supportedOptions: "Supported options: --toolsets <list>, --read-only, --help.",
+  supportedOptions:
+    "Supported options: --toolsets <list>, --read-only, --no-guild-members, --help.",
   cannotListen: "Cannot listen on DISCORD_MCP_HTTP_HOST=",
   attachFiles:
     "Discord refuses a message with files without it (50013 Missing Permissions). The call stopped before reaching Discord.",

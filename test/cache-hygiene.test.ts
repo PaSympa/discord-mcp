@@ -144,7 +144,7 @@ for (const [cause, failure, fix] of [
   [
     "a privileged intent that is off in the portal",
     () => new Error("Used disallowed intents"),
-    /^Discord login failed: Used disallowed intents\. Enable the Server Members and Message Content .*DISCORD_GUILD_MEMBERS=false or DISCORD_MESSAGE_CONTENT=false\.$/,
+    /^Discord login failed: Used disallowed intents\. Enable the Server Members and Message Content .*DISCORD_GUILD_MEMBERS=false \(or --no-guild-members\) or DISCORD_MESSAGE_CONTENT=false\.$/,
   ],
   [
     "another cause",

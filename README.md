@@ -370,13 +370,14 @@ The intent flags only change what the bot requests when it connects. Requesting 
 
 ### Command-line options
 
-Since 2.7.0, two settings also exist as command-line options, for clients and catalogs that can pass arguments but not these variables. An option given on the command line overrides its variable, over stdio and HTTP alike. Older versions ignore their arguments: on 2.6.x, `--read-only` still exposes the write tools.
+Since 2.7.0, some settings also exist as command-line options, for clients and catalogs that can pass arguments but not these variables. An option given on the command line overrides its variable, over stdio and HTTP alike. Older versions ignore their arguments: on 2.6.x, `--read-only` still exposes the write tools.
 
-| Option              | Overrides               | Description                                                                                                                                                  |
-| ------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--toolsets <list>` | `DISCORD_MCP_TOOLSETS`  | Comma-separated toolsets to expose, or `all`. Also `--toolsets=<list>`. An unknown name, an empty list or a second `--toolsets` stops the server at startup. |
-| `--read-only`       | `DISCORD_MCP_READ_ONLY` | Expose only the tools annotated `readOnlyHint: true`, whatever the variable holds.                                                                           |
-| `--help`            | none                    | Print the usage on stderr and exit. Also `-h`.                                                                                                               |
+| Option               | Overrides               | Description                                                                                                                                                                      |
+| -------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--toolsets <list>`  | `DISCORD_MCP_TOOLSETS`  | Comma-separated toolsets to expose, or `all`. Also `--toolsets=<list>`. An unknown name, an empty list or a second `--toolsets` stops the server at startup.                     |
+| `--read-only`        | `DISCORD_MCP_READ_ONLY` | Expose only the tools annotated `readOnlyHint: true`, whatever the variable holds.                                                                                               |
+| `--no-guild-members` | `DISCORD_GUILD_MEMBERS` | Since 2.8.0; 2.7.x stops at startup on it. Connect without the Server Members privileged intent, whatever the variable holds, for a bot that has it off in the Developer Portal. |
+| `--help`             | none                    | Print the usage on stderr and exit. Also `-h`.                                                                                                                                   |
 
 The options follow the package name in `args`, and the token stays in `env`:
 
@@ -606,7 +607,7 @@ A catalog that pins a version needs 2.7.0 or later, such as `npx -y @pasympa/dis
 
 ## Troubleshooting
 
-- **Every call fails with `Used disallowed intents` (close code `4014`).** The bot requests a privileged intent that is off in the Developer Portal. Enable Server Members and Message Content there, or set `DISCORD_GUILD_MEMBERS=false` / `DISCORD_MESSAGE_CONTENT=false`.
+- **Every call fails with `Used disallowed intents` (close code `4014`).** The bot requests a privileged intent that is off in the Developer Portal. Enable Server Members and Message Content there, or set `DISCORD_GUILD_MEMBERS=false` (or pass `--no-guild-members`) / `DISCORD_MESSAGE_CONTENT=false`.
 - **Messages come back with empty text.** Message Content is off in the portal. Enable it; the flag alone does not change what the REST API returns.
 - **A read fails with "lacks the Read Message History permission".** Without it, Discord returns an empty list rather than an error, so the read tools report the missing permission instead of an empty channel. Grant it in the channel, or in the parent channel of a thread.
 - **`Missing Access` or `Missing Permissions`.** The bot cannot see the channel, or the target role or member sits above the bot's highest role. Check overwrites with `discord_get_channel_permissions`.

@@ -1,9 +1,10 @@
 import { parseArgs } from "node:util";
 
-/** The command-line options. `toolsets` and `readOnly` override the variables they mirror. */
+/** The command-line options. Each setting overrides the variable it mirrors. */
 export interface CommandLine {
   toolsets?: string;
   readOnly: boolean;
+  noGuildMembers: boolean;
   help: boolean;
 }
 
@@ -55,7 +56,7 @@ export function selectTransport(): "stdio" | "http" {
   );
 }
 
-const SUPPORTED = "Supported options: --toolsets <list>, --read-only, --help.";
+const SUPPORTED = "Supported options: --toolsets <list>, --read-only, --no-guild-members, --help.";
 
 export const USAGE = `Usage: discord-mcp [options]
 
@@ -63,6 +64,8 @@ Options:
   --toolsets <list>  Comma-separated toolsets to expose, such as discovery,messages.
                      Overrides DISCORD_MCP_TOOLSETS.
   --read-only        Expose only the read-only tools. Overrides DISCORD_MCP_READ_ONLY.
+  --no-guild-members Connect without the Server Members privileged intent.
+                     Overrides DISCORD_GUILD_MEMBERS.
   -h, --help         Print this help and exit.
 
 Every other setting, DISCORD_TOKEN first, is an environment variable:
@@ -75,6 +78,7 @@ function parse(args: string[]) {
       options: {
         toolsets: { type: "string", multiple: true },
         "read-only": { type: "boolean", default: false },
+        "no-guild-members": { type: "boolean", default: false },
         help: { type: "boolean", short: "h", default: false },
       },
       strict: true,
@@ -100,12 +104,17 @@ export function parseCommandLine(args: string[]): CommandLine {
     throw new SettingError(
       `Option '--toolsets' is given ${toolsets.length} times: give one list. ${SUPPORTED}`,
     );
-  return { toolsets: toolsets[0], readOnly: values["read-only"], help: values.help };
+  return {
+    toolsets: toolsets[0],
+    readOnly: values["read-only"],
+    noGuildMembers: values["no-guild-members"],
+    help: values.help,
+  };
 }
 
-let current: CommandLine = { readOnly: false, help: false };
+let current: CommandLine = { readOnly: false, noGuildMembers: false, help: false };
 
-/** The options the tool registry reads. None until `argv.ts` sets them, so none in tests. */
+/** The options the tool registry and the Discord client read. None until `argv.ts` sets them. */
 export function commandLine(): CommandLine {
   return current;
 }

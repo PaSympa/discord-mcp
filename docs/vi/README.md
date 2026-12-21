@@ -372,13 +372,14 @@ Các cờ intent chỉ thay đổi những gì bot xin khi kết nối. Xin mộ
 
 ### Tùy chọn dòng lệnh
 
-Từ bản 2.7.0, hai thiết lập cũng có dạng tùy chọn dòng lệnh, dành cho các client và catalog truyền được đối số nhưng không truyền được các biến này. Tùy chọn trên dòng lệnh ghi đè biến tương ứng, trên cả stdio lẫn HTTP. Các bản cũ hơn bỏ qua đối số: trên 2.6.x, `--read-only` vẫn mở các tool ghi.
+Từ bản 2.7.0, một số thiết lập cũng có dạng tùy chọn dòng lệnh, dành cho các client và catalog truyền được đối số nhưng không truyền được các biến này. Tùy chọn trên dòng lệnh ghi đè biến tương ứng, trên cả stdio lẫn HTTP. Các bản cũ hơn bỏ qua đối số: trên 2.6.x, `--read-only` vẫn mở các tool ghi.
 
-| Tùy chọn            | Ghi đè                  | Mô tả                                                                                                                                                                                        |
-| ------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--toolsets <list>` | `DISCORD_MCP_TOOLSETS`  | Các toolset cần mở, phân tách bằng dấu phẩy, hoặc `all`. Cũng viết được `--toolsets=<list>`. Tên không tồn tại, danh sách rỗng hoặc `--toolsets` lần hai sẽ khiến server dừng khi khởi động. |
-| `--read-only`       | `DISCORD_MCP_READ_ONLY` | Chỉ mở các tool được đánh dấu `readOnlyHint: true`, bất kể biến đang giữ giá trị nào.                                                                                                        |
-| `--help`            | không có                | In cách dùng ra stderr rồi thoát. Cũng viết được `-h`.                                                                                                                                       |
+| Tùy chọn             | Ghi đè                  | Mô tả                                                                                                                                                                                                                      |
+| -------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--toolsets <list>`  | `DISCORD_MCP_TOOLSETS`  | Các toolset cần mở, phân tách bằng dấu phẩy, hoặc `all`. Cũng viết được `--toolsets=<list>`. Tên không tồn tại, danh sách rỗng hoặc `--toolsets` lần hai sẽ khiến server dừng khi khởi động.                               |
+| `--read-only`        | `DISCORD_MCP_READ_ONLY` | Chỉ mở các tool được đánh dấu `readOnlyHint: true`, bất kể biến đang giữ giá trị nào.                                                                                                                                      |
+| `--no-guild-members` | `DISCORD_GUILD_MEMBERS` | Từ bản 2.8.0; bản 2.7.x sẽ dừng ngay khi khởi động nếu gặp tùy chọn này. Kết nối mà không xin privileged intent Server Members, bất kể biến đang giữ giá trị nào, dành cho bot đang tắt intent này trong Developer Portal. |
+| `--help`             | không có                | In cách dùng ra stderr rồi thoát. Cũng viết được `-h`.                                                                                                                                                                     |
 
 Các tùy chọn đặt sau tên package trong `args`, còn token vẫn nằm trong `env`:
 
@@ -608,7 +609,7 @@ Catalog ghim phiên bản cần 2.7.0 trở lên, chẳng hạn `npx -y @pasympa
 
 ## Xử lý sự cố
 
-- **Mọi lệnh gọi đều thất bại với `Used disallowed intents` (mã đóng `4014`).** Bot xin một privileged intent đang tắt trong Developer Portal. Hãy bật Server Members và Message Content ở đó, hoặc đặt `DISCORD_GUILD_MEMBERS=false` / `DISCORD_MESSAGE_CONTENT=false`.
+- **Mọi lệnh gọi đều thất bại với `Used disallowed intents` (mã đóng `4014`).** Bot xin một privileged intent đang tắt trong Developer Portal. Hãy bật Server Members và Message Content ở đó, hoặc đặt `DISCORD_GUILD_MEMBERS=false` (hoặc truyền `--no-guild-members`) / `DISCORD_MESSAGE_CONTENT=false`.
 - **Tin nhắn trả về với nội dung rỗng.** Message Content đang tắt trong portal. Hãy bật nó; chỉ đặt cờ thì không thay đổi những gì REST API trả về.
 - **Một lệnh đọc thất bại với thông báo "lacks the Read Message History permission".** Khi thiếu quyền này, Discord trả về danh sách rỗng chứ không báo lỗi, nên các tool đọc báo thiếu quyền thay vì báo một kênh trống. Hãy cấp quyền trong kênh, hoặc trong kênh cha của một thread.
 - **`Missing Access` hoặc `Missing Permissions`.** Bot không thấy được kênh, hoặc role hay thành viên đích nằm trên role cao nhất của bot. Kiểm tra các overwrite bằng `discord_get_channel_permissions`.

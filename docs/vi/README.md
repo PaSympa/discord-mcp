@@ -608,7 +608,7 @@ Catalog ghim phiên bản cần 2.7.0 trở lên, chẳng hạn `npx -y @pasympa
 
 ## Xử lý sự cố
 
-- **Mọi lệnh gọi đều thất bại với mã đóng `4014`.** Bot xin một privileged intent đang tắt trong Developer Portal. Hãy bật Server Members và Message Content ở đó, hoặc đặt `DISCORD_GUILD_MEMBERS=false` / `DISCORD_MESSAGE_CONTENT=false`.
+- **Mọi lệnh gọi đều thất bại với `Used disallowed intents` (mã đóng `4014`).** Bot xin một privileged intent đang tắt trong Developer Portal. Hãy bật Server Members và Message Content ở đó, hoặc đặt `DISCORD_GUILD_MEMBERS=false` / `DISCORD_MESSAGE_CONTENT=false`.
 - **Tin nhắn trả về với nội dung rỗng.** Message Content đang tắt trong portal. Hãy bật nó; chỉ đặt cờ thì không thay đổi những gì REST API trả về.
 - **Một lệnh đọc thất bại với thông báo "lacks the Read Message History permission".** Khi thiếu quyền này, Discord trả về danh sách rỗng chứ không báo lỗi, nên các tool đọc báo thiếu quyền thay vì báo một kênh trống. Hãy cấp quyền trong kênh, hoặc trong kênh cha của một thread.
 - **`Missing Access` hoặc `Missing Permissions`.** Bot không thấy được kênh, hoặc role hay thành viên đích nằm trên role cao nhất của bot. Kiểm tra các overwrite bằng `discord_get_channel_permissions`.

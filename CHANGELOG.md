@@ -16,6 +16,11 @@
 ### Fixed
 
 - `discord_list_roles` no longer stalls for two minutes from its fourth call in a row. Discord serves the member counts 3 times per window, then asks to wait 120 seconds, and discord.js slept through that wait, past the 60 seconds an MCP client waits. The counts are now kept for 2 minutes per server: a call in that time reuses them and gives their age in `member_counts`. When Discord refuses fresh counts or does not answer within 5 seconds, the call returns at once with the last counts marked stale, or without `memberCount`. A `note` says why, and after a rate limit how long until fresh counts. A role change made through this server, by the role tools, a kick, a ban, a bulk ban or a prune, makes the next call fetch the counts again, and shows the earlier ones as stale if Discord refuses
+- When Discord refuses a call with `50013 Missing Permissions`, which never names the permission, the error quotes what the tool's description says it requires
+- A failed login says how to fix it: where to find the bot token when it is wrong, and which privileged intents to enable, or which variables turn them off, when Discord refuses them
+- `discord_set_role_permission` and `discord_set_member_permission` refuse a call with no flag, which changed no permission but reported an update, and a flag given in both `allow` and `deny`, which was silently denied
+- A channel tool called with a thread says so. It names the parent channel, whose permissions the thread takes, and `discord_update_forum_post`, which renames, archives or locks any thread. It used to say the channel was not a guild channel or did not exist
+- `DISCORD_MCP_TOOLSETS=constructor`, or another name every JavaScript object has, stops the server with the list of known toolsets instead of a stack trace
 
 ## [2.7.1] - 2026-12-07
 

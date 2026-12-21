@@ -10,7 +10,7 @@ import {
 import { ensureConnected } from "./client.js";
 import { CONFIRM_TIMEOUT_MS, ConfirmationStop, Confirmations, confirmMode } from "./confirm.js";
 import { formatToolError } from "./errors.js";
-import { getAllDefinitions, handleTool, hasTool } from "./tools/index.js";
+import { getAllDefinitions, getDefinition, handleTool, hasTool } from "./tools/index.js";
 import { checkUploadSettings } from "./uploads.js";
 
 // Served from main: replacing a file updates every client without a release, renaming it breaks them.
@@ -109,7 +109,12 @@ export function createServer(
     } catch (err: unknown) {
       if (err instanceof ConfirmationStop) return err.result;
       return {
-        content: [{ type: "text", text: `❌ Error: ${formatToolError(err)}` }],
+        content: [
+          {
+            type: "text",
+            text: `❌ Error: ${formatToolError(err, getDefinition(name)?.description)}`,
+          },
+        ],
         isError: true,
       };
     }

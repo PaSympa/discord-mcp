@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
-import { GatewayIntentBits } from "discord.js";
+import { DiscordjsError, DiscordjsErrorCodes, GatewayIntentBits } from "discord.js";
 
 import "./env-setup.js";
 import { discord, ensureConnected } from "../src/client.js";
@@ -134,6 +134,35 @@ test("a failed login leaves no ClientReady listener behind", async () => {
     discord.login = original;
   }
 });
+
+for (const [cause, failure, fix] of [
+  [
+    "a wrong token",
+    () => new DiscordjsError(DiscordjsErrorCodes.TokenInvalid),
+    /^Discord login failed: An invalid token was provided\. Set DISCORD_TOKEN to the bot token from the Bot page/,
+  ],
+  [
+    "a privileged intent that is off in the portal",
+    () => new Error("Used disallowed intents"),
+    /^Discord login failed: Used disallowed intents\. Enable the Server Members and Message Content .*DISCORD_GUILD_MEMBERS=false or DISCORD_MESSAGE_CONTENT=false\.$/,
+  ],
+  [
+    "another cause",
+    () => new Error("getaddrinfo ENOTFOUND discord.com"),
+    /^Discord login failed: getaddrinfo ENOTFOUND discord\.com\.$/,
+  ],
+] as const) {
+  test(`a login that fails on ${cause} says what to do`, async () => {
+    const login = mock.method(discord, "login", async () => {
+      throw failure();
+    });
+    try {
+      await assert.rejects(ensureConnected(), { message: fix });
+    } finally {
+      login.mock.restore();
+    }
+  });
+}
 
 test("concurrent callers share one login attempt", async () => {
   const original = discord.login.bind(discord);

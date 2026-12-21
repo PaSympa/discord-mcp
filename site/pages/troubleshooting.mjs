@@ -77,7 +77,7 @@ export function renderTroubleshooting(site) {
       ),
       readmeItem(
         "intents",
-        "Every call fails with close code",
+        "Every call fails with",
         tpl`<p>A call can also stop after 30 seconds with a message that says: <q>${QUOTES.notReady} are enabled in the Developer Portal</q>.</p>`,
       ),
       item(
@@ -106,7 +106,7 @@ export function renderTroubleshooting(site) {
       item(
         "missing-permissions",
         "50013 Missing Permissions",
-        tpl`${said(QUOTES.missingPermissions)}<p>Grant the permission in Server Settings, on a role the bot holds, or in the channel's overwrites. Each tool page names the permissions it needs. When the target is a role or a member, see <a href="#role-hierarchy">role hierarchy</a>.</p>`,
+        tpl`${said(QUOTES.missingPermissions)}<p>Since 2.8.0, the error also quotes the permissions named in the tool's description.</p><p>Grant the permission in Server Settings, on a role the bot holds, or in the channel's overwrites. Each tool page names the permissions it needs. When the target is a role or a member, see <a href="#role-hierarchy">role hierarchy</a>.</p>`,
       ),
       item(
         "missing-access",

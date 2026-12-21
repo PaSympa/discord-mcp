@@ -2,6 +2,7 @@ import "dotenv/config";
 import {
   Client,
   DiscordAPIError,
+  DiscordjsErrorCodes,
   Events,
   GatewayIntentBits,
   GuildChannel,
@@ -34,6 +35,16 @@ const DISCORD_TOKEN = process.env.DISCORD_TOKEN;
 const LOGIN_TIMEOUT_MS = 30_000;
 const loginTimeoutMessage = () =>
   `Discord did not reach READY within ${LOGIN_TIMEOUT_MS / 1000}s. Check the token and that the Server Members / Message Content privileged intents are enabled in the Developer Portal, or disable them via DISCORD_GUILD_MEMBERS=false / DISCORD_MESSAGE_CONTENT=false.`;
+
+function loginFailedMessage(err: Error): string {
+  const said = `Discord login failed: ${err.message.replace(/\.?$/, ".")}`;
+  if ((err as { code?: unknown }).code === DiscordjsErrorCodes.TokenInvalid)
+    return `${said} Set DISCORD_TOKEN to the bot token from the Bot page of the Discord Developer Portal, not the client secret or the public key. Resetting the token there makes the old one invalid.`;
+  // Gateway close code 4014, which @discordjs/ws reports as a plain Error with this text.
+  if (err.message === "Used disallowed intents")
+    return `${said} Enable the Server Members and Message Content privileged intents on the Bot page of the Discord Developer Portal, or turn off the one you do not want with DISCORD_GUILD_MEMBERS=false or DISCORD_MESSAGE_CONTENT=false.`;
+  return said;
+}
 
 /**
  * Reads a boolean env flag, defaulting to `true`. Set to false/0/no/off to disable.
@@ -146,7 +157,7 @@ export async function ensureConnected(): Promise<void> {
       } catch (err) {
         clearTimeout(timer);
         discord.off(Events.ClientReady, onReady);
-        throw new Error(`Discord login failed: ${(err as Error).message}`, { cause: err });
+        throw new Error(loginFailedMessage(err as Error), { cause: err });
       }
       await ready;
       discordReady = true;
@@ -361,6 +372,10 @@ export function assertCanCopyFrom(channel: GuildChannel): void {
 export async function getGuildChannel(channelId: string): Promise<GuildChannel> {
   const id = validateId(channelId, "channel_id");
   const channel = await fetchChannelChecked(id);
+  if (channel?.isThread())
+    throw new Error(
+      `Channel ${id} is a thread, which this tool does not take. A thread takes its permissions from its parent channel (${channel.parentId}). discord_update_forum_post renames, archives or locks any thread.`,
+    );
   if (!channel || !(channel instanceof GuildChannel))
     throw new Error(`Channel ${id} is not a guild channel or doesn't exist.`);
   return channel;
@@ -401,7 +416,7 @@ export function parsePermissionNames(value: string[] | string | undefined): stri
   if (!Array.isArray(names) || !names.every((n) => typeof n === "string"))
     throw new Error("Invalid permission list: expected an array of permission flag names.");
   for (const name of names) {
-    if (!(name in PermissionsBitField.Flags))
+    if (!Object.hasOwn(PermissionsBitField.Flags, name))
       throw new Error(
         `Unknown permission flag: "${name}". Use Discord PermissionsBitField flag names like "SendMessages".`,
       );

@@ -20,6 +20,14 @@ function freshGuild() {
     { id: id(2), type: 2, name: "lobby", position: 0, permission_overwrites: [] },
     { id: id(3), type: 5, name: "news", position: 1, permission_overwrites: [] },
   ];
+  const thread = {
+    id: id(4),
+    type: 11,
+    name: "talk",
+    parent_id: id(1),
+    owner_id: "1",
+    thread_metadata: { archived: false, auto_archive_duration: 1440, locked: false },
+  };
   (discord.guilds as unknown as Adder)._add({
     id: id(0),
     name: "guild",
@@ -28,11 +36,11 @@ function freshGuild() {
     emojis: [],
     features: [],
     channels: raw,
-    threads: [],
+    threads: [thread],
     stickers: [],
     guild_scheduled_events: [],
   });
-  return { text: raw[0], voice: raw[1], news: raw[2], guildId: id(0) };
+  return { text: raw[0], voice: raw[1], news: raw[2], thread, guildId: id(0) };
 }
 
 async function editChannel(
@@ -101,4 +109,22 @@ test("edit_channel sends nothing and says so when no field is given", async () =
   const result = await editChannel(text, guildId, {});
   assert.equal(result.bodies.length, 0, "no PATCH may go out");
   assert.equal(result.text, "✅ Channel #chat unchanged: the call gave no field to change.");
+});
+
+test("edit_channel on a thread names the parent channel and the tool that edits threads", async () => {
+  const { thread, text } = freshGuild();
+  const patch = mock.method(discord.rest, "patch", (async () => undefined) as never);
+  await assert.rejects(
+    channels.handlers.get("discord_edit_channel")!({ channel_id: thread.id, name: "renamed" }),
+    (err: Error) => {
+      assert.match(err.message, /is a thread, which this tool does not take\./);
+      assert.ok(err.message.includes(`parent channel (${text.id}).`));
+      assert.match(
+        err.message,
+        /discord_update_forum_post renames, archives or locks any thread\.$/,
+      );
+      return true;
+    },
+  );
+  assert.equal(patch.mock.callCount(), 0);
 });

@@ -75,7 +75,7 @@ export function selectModules(): ToolModule[] {
     ),
   ];
   if (names.includes("all")) return Object.values(allToolsets);
-  const unknown = names.filter((n) => !(n in allToolsets));
+  const unknown = names.filter((n) => !Object.hasOwn(allToolsets, n));
   if (unknown.length > 0 || names.length === 0) {
     throw new SettingError(
       `Invalid ${name}: unknown toolset(s) ${unknown.map((n) => `"${n}"`).join(", ") || "(none selected)"}. ` +
@@ -139,6 +139,11 @@ const { definitions, handlers: registry } = selectTools();
  */
 export function getAllDefinitions(): ToolDefinition[] {
   return definitions;
+}
+
+/** The definition of an exposed tool, if there is one with this name. */
+export function getDefinition(name: string): ToolDefinition | undefined {
+  return definitions.find((d) => d.name === name);
 }
 
 /** True if a tool with this name is registered (and not gated off). */

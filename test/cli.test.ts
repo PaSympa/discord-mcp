@@ -244,6 +244,11 @@ test(
         '--read-only leaves no tool to expose: the toolsets in --toolsets ("channels")',
       ],
       [[], { DISCORD_MCP_TOOLSETS: "chanels" }, "Invalid DISCORD_MCP_TOOLSETS: unknown toolset(s)"],
+      [
+        ["--toolsets", "constructor"],
+        {},
+        'unknown toolset(s) "constructor". Known: all, discovery,',
+      ],
       [[], { DISCORD_MCP_CONFIRM: "ask" }, 'Invalid DISCORD_MCP_CONFIRM: "ask".'],
       [["--toolsets", "discovery", "--toolsets", "all"], {}, SUPPORTED],
       [["--foo"], {}, SUPPORTED],

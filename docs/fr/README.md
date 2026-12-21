@@ -608,7 +608,7 @@ Un catalogue qui fixe une version demande la 2.7.0 ou plus récente, par exemple
 
 ## Dépannage
 
-- **Chaque appel échoue avec le code de fermeture `4014`.** Le bot demande un intent privilégié désactivé dans le Developer Portal. Activez-y Server Members et Message Content, ou mettez `DISCORD_GUILD_MEMBERS=false` / `DISCORD_MESSAGE_CONTENT=false`.
+- **Chaque appel échoue avec `Used disallowed intents` (code de fermeture `4014`).** Le bot demande un intent privilégié désactivé dans le Developer Portal. Activez-y Server Members et Message Content, ou mettez `DISCORD_GUILD_MEMBERS=false` / `DISCORD_MESSAGE_CONTENT=false`.
 - **Les messages reviennent avec un texte vide.** Message Content est désactivé dans le portail. Activez-le ; l'option seule ne change pas ce que renvoie l'API REST.
 - **Une lecture échoue avec « lacks the Read Message History permission ».** Sans cette permission, Discord renvoie une liste vide au lieu d'une erreur : les outils de lecture signalent donc la permission manquante plutôt qu'un salon vide. Accordez-la dans le salon, ou dans le salon parent d'un fil.
 - **`Missing Access` ou `Missing Permissions`.** Le bot ne voit pas le salon, ou le rôle ou le membre ciblé se trouve au-dessus du rôle le plus élevé du bot. Vérifiez les surcharges avec `discord_get_channel_permissions`.

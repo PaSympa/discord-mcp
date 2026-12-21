@@ -179,3 +179,25 @@ for (const [label, id] of [
     assert.equal(puts.length, 0);
   });
 }
+
+for (const [tool, target] of [
+  ["discord_set_role_permission", { role_id: GUILD }],
+  ["discord_set_member_permission", { user_id: MEMBER }],
+] as const) {
+  test(`${tool} refuses a call that changes nothing or contradicts itself`, async () => {
+    const puts = stubRest();
+    const call = (flags: { allow?: string[] | string; deny?: string[] | string }) =>
+      permissions.handlers.get(tool)!({ channel_id: CHANNEL, ...target, ...flags });
+    await assert.rejects(call({}), /^Error: Nothing to change: pass at least one permission flag/);
+    await assert.rejects(call({ allow: [], deny: "[]" }), /Nothing to change/);
+    await assert.rejects(
+      call({ allow: ["ViewChannel", "SendMessages"], deny: ["SendMessages"] }),
+      /^Error: In both allow and deny: SendMessages\. Keep each flag in one list\.$/,
+    );
+    await assert.rejects(
+      call({ allow: ["constructor"] }),
+      /Unknown permission flag: "constructor"/,
+    );
+    assert.equal(puts.length, 0);
+  });
+}

@@ -18,8 +18,21 @@ const DISCORD_ERROR_HINTS: Record<number, string> = {
     "None of the users were banned. Known causes: IDs that match no user, or users already banned.",
 };
 
-/** Formats an error for the MCP client, surfacing DiscordAPIError code/status and an actionable hint. */
-export function formatToolError(err: unknown): string {
+/** The sentences of a tool description that name a permission it requires. */
+function requiredPermissions(description: string): string {
+  const sentences = description.match(/[^.]+\./g) ?? [];
+  return sentences
+    .filter((s) => /\brequires\b/i.test(s) && /\bpermissions?\b/i.test(s))
+    .map((s) => s.trim())
+    .join(" ");
+}
+
+/**
+ * Formats an error for the MCP client, surfacing DiscordAPIError code/status and an actionable hint.
+ * Discord never says which permission is missing: with the called tool's `description`, a 50013
+ * quotes every sentence that names one, since the first alone can name one the bot has.
+ */
+export function formatToolError(err: unknown, description = ""): string {
   if (err instanceof ZodError) {
     const detail = err.issues
       .map((i) => {
@@ -33,7 +46,9 @@ export function formatToolError(err: unknown): string {
     const code = Number(err.code);
     const hint = DISCORD_ERROR_HINTS[code];
     const base = `Discord API error ${err.code} (HTTP ${err.status}): ${err.message}`;
-    return hint ? `${base}. ${hint}` : base;
+    const requires = code === 50013 ? requiredPermissions(description) : "";
+    const message = hint ? `${base}. ${hint}` : base;
+    return requires ? `${message} From this tool's description: ${requires}` : message;
   }
   // @discordjs/rest aborts a request at its timeout, after Discord may have acted on it.
   if (err instanceof Error && err.name === "AbortError")

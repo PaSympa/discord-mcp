@@ -212,3 +212,58 @@ test("formatToolError flattens ZodError paths and surfaces Discord hints", () =>
 
   assert.equal(formatToolError(new Error("boom")), "boom");
 });
+
+const refusal = (code: number) =>
+  new DiscordAPIError({ code, message: "Refused" }, code, 403, "DELETE", "https://x", {});
+
+test("a 50013 quotes every sentence of the description that names a permission", () => {
+  const description =
+    "Delete it. Requires the View Channel permission to find it. Another user's also requires the Manage Messages permission. Discord then requires a thread. Returns a confirmation.";
+  assert.ok(
+    formatToolError(refusal(50013), description).endsWith(
+      "this action requires. From this tool's description: Requires the View Channel permission to find it. Another user's also requires the Manage Messages permission.",
+    ),
+  );
+  for (const [code, text] of [
+    [50013, "Requires the Community feature."],
+    [50001, description],
+    [10003, description],
+  ] as const)
+    assert.ok(!formatToolError(refusal(code), text).includes("description"), `${code} ${text}`);
+});
+
+test("delete_message refused by Discord names Manage Messages to the client", async () => {
+  const { discord } = await import("../src/client.js");
+  const { mock } = await import("node:test");
+  mock.method(discord, "isReady", () => true);
+  const message = { id: "444444444444444444", author: { id: "1" }, deletable: true };
+  mock.method(
+    discord.channels,
+    "fetch",
+    async () =>
+      ({
+        id: "333333333333333333",
+        name: "chan",
+        guildId: "111111111111111111",
+        isDMBased: () => false,
+        isTextBased: () => true,
+        messages: { fetch: async () => message },
+      }) as never,
+  );
+  mock.method(discord.rest, "delete", (async () => {
+    throw refusal(50013);
+  }) as never);
+  const client = await connectedClient();
+  try {
+    const result = await client.callTool({
+      name: "discord_delete_message",
+      arguments: { channel_id: "333333333333333333", message_id: message.id },
+    });
+    assert.equal(result.isError, true);
+    const { text } = (result.content as { text: string }[])[0];
+    assert.match(text, /50013 .*also requires the Manage Messages permission\.$/);
+  } finally {
+    await client.close();
+    mock.restoreAll();
+  }
+});

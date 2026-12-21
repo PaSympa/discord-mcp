@@ -29,6 +29,27 @@ const auditOverwriteSummary = z.object({
   deny: z.array(z.string()),
 });
 
+/**
+ * The flags to write on one overwrite. Discord keeps a single state per flag, so a flag in
+ * both lists has no meaning, and with no flag at all the call would report a change it did not make.
+ */
+function overwriteOptions(
+  allow: string[] | string | undefined,
+  deny: string[] | string | undefined,
+): PermissionOverwriteOptions {
+  const allowed = parsePermissionNames(allow);
+  const denied = parsePermissionNames(deny);
+  if (allowed.length + denied.length === 0)
+    throw new Error("Nothing to change: pass at least one permission flag in allow or deny.");
+  const both = allowed.filter((p) => denied.includes(p));
+  if (both.length > 0)
+    throw new Error(`In both allow and deny: ${both.join(", ")}. Keep each flag in one list.`);
+  return Object.fromEntries([
+    ...allowed.map((p) => [p, true]),
+    ...denied.map((p) => [p, false]),
+  ]) as PermissionOverwriteOptions;
+}
+
 /** Tool definitions for viewing and managing per-channel permission overwrites. */
 const tools = [
   defineTool({
@@ -110,14 +131,8 @@ const tools = [
       reason: z.string().optional().describe("Optional reason recorded in the server audit log."),
     }),
     handle: async ({ channel_id, role_id, allow, deny, reason }) => {
+      const options = overwriteOptions(allow, deny);
       const channel = await getGuildChannel(channel_id);
-      const options: PermissionOverwriteOptions = {};
-      parsePermissionNames(allow).forEach((p) => {
-        (options as Record<string, boolean>)[p] = true;
-      });
-      parsePermissionNames(deny).forEach((p) => {
-        (options as Record<string, boolean>)[p] = false;
-      });
       const role = await fetchRole(channel.guild, role_id);
       await channel.permissionOverwrites.edit(role.id, options, {
         reason,
@@ -153,14 +168,8 @@ const tools = [
       reason: z.string().optional().describe("Optional reason recorded in the server audit log."),
     }),
     handle: async ({ channel_id, user_id, allow, deny, reason }) => {
+      const options = overwriteOptions(allow, deny);
       const channel = await getGuildChannel(channel_id);
-      const options: PermissionOverwriteOptions = {};
-      parsePermissionNames(allow).forEach((p) => {
-        (options as Record<string, boolean>)[p] = true;
-      });
-      parsePermissionNames(deny).forEach((p) => {
-        (options as Record<string, boolean>)[p] = false;
-      });
       const member = await channel.guild.members.fetch(user_id);
       await channel.permissionOverwrites.edit(member.id, options, {
         reason,

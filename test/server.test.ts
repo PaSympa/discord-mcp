@@ -44,7 +44,7 @@ test("initialize advertises the title, website and icons that server.json declar
 test("tools/list serves every definition and rejects unexpected cursors", async () => {
   const client = await connectedClient();
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 108, "update this pin when adding/removing tools");
+  assert.equal(tools.length, 109, "update this pin when adding/removing tools");
   await assert.rejects(
     () => client.listTools({ cursor: "bogus" }),
     (err: unknown) => err instanceof ProtocolError && err.code === ProtocolErrorCode.InvalidParams,

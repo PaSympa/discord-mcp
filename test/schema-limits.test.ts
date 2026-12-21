@@ -94,6 +94,7 @@ const LIMITS: [ToolModule, string, (string | number)[], number][] = [
   [messages, "discord_send_multiple_embeds", ["embeds", 0, "fields"], 25],
   [channels, "discord_create_channel", ["name"], 100],
   [channels, "discord_edit_channel", ["name"], 100],
+  [channels, "discord_edit_channel", ["topic"], 4096],
   [roles, "discord_create_role", ["name"], 100],
   [roles, "discord_edit_role", ["name"], 100],
   [forums, "discord_create_forum_channel", ["name"], 100],

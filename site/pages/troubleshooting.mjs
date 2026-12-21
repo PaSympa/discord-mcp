@@ -131,7 +131,7 @@ export function renderTroubleshooting(site) {
       item(
         "hidden-channels",
         "A channel is missing from the lists",
-        tpl`<p>Discord hides from a bot the channels it cannot view: their name reads <code>___hidden___</code> and their overwrites are replaced by a single @everyone View Channel deny. From 2026-11-16, its REST channel list also omits them. ${chip("discord_list_channels")} leaves them out. ${chip("discord_audit_permissions")} and ${chip("discord_find_channel_by_name")} leave them out and count them in <code>hiddenChannels</code>; the search adds a note:</p>${said("N channel(s) " + QUOTES.hidden)}<p>${chip("discord_get_channel_permissions")}, ${chip("discord_copy_permissions")} and ${chip("discord_clone_channel")} refuse such a channel rather than act on placeholder data. Grant the bot View Channel on it.</p>`,
+        tpl`<p>Discord hides from a bot the channels it cannot view: their name reads <code>___hidden___</code> and their overwrites are replaced by a single @everyone View Channel deny. From 2026-11-16, its REST channel list also omits them. ${chip("discord_list_channels")} leaves them out. ${chip("discord_audit_permissions")} and ${chip("discord_find_channel_by_name")} leave them out and count them in <code>hiddenChannels</code>; the search adds a note:</p>${said("N channel(s) " + QUOTES.hidden)}<p>${chip("discord_get_channel_info")}, ${chip("discord_get_channel_permissions")}, ${chip("discord_copy_permissions")} and ${chip("discord_clone_channel")} refuse such a channel rather than act on placeholder data. Grant the bot View Channel on it.</p>`,
       ),
       item(
         "allow-list",

@@ -417,7 +417,7 @@ const tools = [
   defineTool({
     name: "discord_read_messages",
     description:
-      "Read messages from a text channel or thread, oldest-to-newest. Page backwards by re-calling with before set to the id of the oldest message you received, which walks a channel past the 100-message per-call cap. Requires the View Channel and Read Message History permissions; without Read Message History an empty result fails with an error naming the permission. Returns { messages: [...] } with id, author, content, timestamp, attachment count, pinned flag, and the text of any embeds. Use discord_search_messages or discord_search_guild_messages to filter by keyword, or discord_fetch_pinned_messages for pinned messages only. Use discord_read_dms for the bot's DMs, discord_get_message_attachments for a message's files, or discord_get_forum_post for a forum post's tags and state.",
+      "Read messages from a text channel or thread, oldest-to-newest. Page backwards by re-calling with before set to the id of the oldest message you received, which walks a channel past the 100-message per-call cap. To get one message by ID, pass it as around with limit 1. Requires the View Channel and Read Message History permissions; without Read Message History an empty result fails with an error naming the permission. Returns { messages: [...] } with id, author, content, timestamp, attachment count, pinned flag, and the text of any embeds. Use discord_search_messages or discord_search_guild_messages to filter by keyword, or discord_fetch_pinned_messages for pinned messages only. Use discord_read_dms for the bot's DMs, discord_get_message_attachments for a message's files, or discord_get_forum_post for a forum post's tags and state.",
     annotations: { title: "Read messages", readOnlyHint: true, openWorldHint: true },
     schema: z
       .object({
@@ -467,7 +467,7 @@ const tools = [
   defineTool({
     name: "discord_send_message",
     description:
-      "Send a plain-text message to a channel or thread. For rich content (title, color, fields, images) use discord_send_embed; to attach a reply reference to an existing message use discord_reply_message. Requires the bot to have the Send Messages permission (or Send Messages in Threads for a thread). Returns the new message ID. Use discord_send_multiple_embeds for several embeds, discord_forward_message to share an existing message, discord_send_webhook_message to post as a webhook, discord_create_poll for a poll, or discord_send_dm for a DM; in a thread, discord_reply_to_forum does the same.",
+      "Send a message to a channel or thread: text, file attachments or both. For rich content (title, color, fields, images) use discord_send_embed; to attach a reply reference to an existing message use discord_reply_message. Requires the bot to have the Send Messages permission (or Send Messages in Threads for a thread), plus Attach Files for attachments. Returns the new message ID. Use discord_send_multiple_embeds for several embeds, discord_forward_message to share an existing message, discord_send_webhook_message to post as a webhook, discord_create_poll for a poll, or discord_send_dm for a DM; in a thread, discord_reply_to_forum does the same.",
     annotations: {
       title: "Send message",
       readOnlyHint: false,
@@ -504,7 +504,7 @@ const tools = [
   defineTool({
     name: "discord_reply_message",
     description:
-      "Reply to a specific message, attaching a reply reference so clients show it as a threaded reply. Use discord_send_message for a standalone message with no reference. Requires the Read Message History and Send Messages permissions (or Send Messages in Threads for a thread). Discord refuses some system messages as reply targets. Returns the new reply's message ID. In a DM, use discord_reply_dm; discord_reply_to_forum posts in a thread without a reply reference.",
+      "Reply to a specific message, attaching a reply reference so clients show it as a threaded reply. Use discord_send_message for a standalone message with no reference. Requires the Read Message History and Send Messages permissions (or Send Messages in Threads for a thread), plus Attach Files for attachments. Discord refuses some system messages as reply targets. Returns the new reply's message ID. In a DM, use discord_reply_dm; discord_reply_to_forum posts in a thread without a reply reference.",
     annotations: {
       title: "Reply to message",
       readOnlyHint: false,
@@ -998,7 +998,7 @@ const tools = [
   defineTool({
     name: "discord_send_embed",
     description:
-      "Send a single rich embed (title, description, color, fields, author, footer, images, timestamp). Set content to add plain text above the embed in the same message. Use discord_send_message for plain text, or discord_send_multiple_embeds to send several embeds at once. Requires the Embed Links and Send Messages permissions (or Send Messages in Threads for a thread). Returns the new message ID. For a DM, use discord_send_dm_embed.",
+      "Send a single rich embed (title, description, color, fields, author, footer, images, timestamp). Set content to add plain text above the embed in the same message. Use discord_send_message for plain text, or discord_send_multiple_embeds to send several embeds at once. Requires the Embed Links and Send Messages permissions (or Send Messages in Threads for a thread), plus Attach Files for attachments. Returns the new message ID. For a DM, use discord_send_dm_embed.",
     annotations: {
       title: "Send embed",
       readOnlyHint: false,
@@ -1069,7 +1069,7 @@ const tools = [
   defineTool({
     name: "discord_send_multiple_embeds",
     description:
-      "Send up to 10 embeds in a single message, with optional text above them. Use discord_send_embed for a single embed. Requires the Embed Links and Send Messages permissions (or Send Messages in Threads for a thread). Returns the new message ID. For text with no embed, use discord_send_message.",
+      "Send up to 10 embeds in a single message, with optional text above them. Use discord_send_embed for a single embed. Requires the Embed Links and Send Messages permissions (or Send Messages in Threads for a thread), plus Attach Files for attachments. Returns the new message ID. For text with no embed, use discord_send_message.",
     annotations: {
       title: "Send multiple embeds",
       readOnlyHint: false,

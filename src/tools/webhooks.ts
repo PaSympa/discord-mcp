@@ -63,7 +63,7 @@ const tools = [
   defineTool({
     name: "discord_send_webhook_message",
     description:
-      "Send a message through a webhook using its ID and token (no bot permissions needed; the token authorizes the send). Supports per-message username/avatar overrides and up to 10 embeds. At least one of content or embeds is required. Returns the new message ID. Get the ID and token from discord_create_webhook or discord_list_webhooks; to post as the bot itself, use discord_send_message.",
+      "Send a message through a webhook using its ID and token (no bot permissions needed; the token authorizes the send). Supports per-message username/avatar overrides, up to 10 embeds and up to 10 file attachments. At least one of content, embeds or attachments is required. Returns the new message ID. Get the ID and token from discord_create_webhook or discord_list_webhooks; to post as the bot itself, use discord_send_message.",
     annotations: {
       title: "Send webhook message",
       readOnlyHint: false,
@@ -254,7 +254,7 @@ const tools = [
   defineTool({
     name: "discord_edit_webhook_message",
     description:
-      "Edit a message previously sent through a webhook, using the webhook's ID and token. Replaces the provided fields. No bot permission is needed: the token authorizes the edit. For a message the bot sent itself, use discord_edit_message or discord_edit_embed. Returns a confirmation. To change the webhook itself, use discord_edit_webhook.",
+      "Edit a message previously sent through a webhook, using the webhook's ID and token. Replaces the provided fields. To see the current message before editing, call discord_fetch_webhook_message. No bot permission is needed: the token authorizes the edit. For a message the bot sent itself, use discord_edit_message or discord_edit_embed. Returns a confirmation. To change the webhook itself, use discord_edit_webhook.",
     annotations: {
       title: "Edit webhook message",
       readOnlyHint: false,
@@ -299,7 +299,7 @@ const tools = [
   defineTool({
     name: "discord_delete_webhook_message",
     description:
-      "Permanently delete a message that was sent through a webhook, using the webhook's ID and token. IRREVERSIBLE. No bot permission is needed: the token authorizes the call. To delete the webhook itself, use discord_delete_webhook. To delete a message with the bot's own permissions, use discord_delete_message.",
+      "Permanently delete a message that was sent through a webhook, using the webhook's ID and token. IRREVERSIBLE. Use discord_fetch_webhook_message to check the message first. No bot permission is needed: the token authorizes the call. To delete the webhook itself, use discord_delete_webhook. To delete a message with the bot's own permissions, use discord_delete_message.",
     annotations: {
       title: "Delete webhook message",
       readOnlyHint: false,
@@ -335,7 +335,7 @@ const tools = [
   defineTool({
     name: "discord_fetch_webhook_message",
     description:
-      "Fetch a single message sent through a webhook (id, content, embed count, timestamp), using the webhook's ID and token. Read-only. Requires the original webhook token.",
+      "Fetch a single message sent through a webhook (id, content, embed count, timestamp), using the webhook's ID and token. Read-only. Requires the original webhook token. Use discord_edit_webhook_message or discord_delete_webhook_message to change or remove the message.",
     annotations: { title: "Fetch webhook message", readOnlyHint: true, openWorldHint: true },
     schema: z.object({
       webhook_id: webhookId.describe("ID (snowflake) of the webhook that sent the message."),

@@ -181,7 +181,7 @@ const tools = [
   defineTool({
     name: "discord_list_roles",
     description:
-      "List all roles in a server (excluding @everyone), highest-first, with color, position, member count, and permissions. Read-only. Returns { roles: [...] }. Use discord_get_role_members to see who holds a given role.",
+      "List all roles in a server (excluding @everyone), highest-first, with color, position, member count, and permissions. Read-only. Returns { roles: [...] }, plus member_counts when the counts are not fresh: Discord rate limits them, so memberCount can come from an earlier call or be left out. Use discord_get_role_members to see who holds a given role.",
     annotations: { title: "List roles", readOnlyHint: true, openWorldHint: true },
     schema: z.object({
       guild_id: guildId,

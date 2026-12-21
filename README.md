@@ -82,13 +82,13 @@ You can also install it once with `npm i -g @pasympa/discord-mcp`, which adds a 
 
 ## Expose only what you need
 
-The full set of 109 tools costs about 47k tokens of context when a client loads them all. Most assistants need a fraction of it: set `DISCORD_MCP_TOOLSETS` to the toolsets you want.
+The full set of 109 tools costs about 49k tokens of context when a client loads them all. Most assistants need a fraction of it: set `DISCORD_MCP_TOOLSETS` to the toolsets you want.
 
 | Profile              | `DISCORD_MCP_TOOLSETS`                           | Tools | Context     |
 | -------------------- | ------------------------------------------------ | ----- | ----------- |
-| Everything (default) | unset                                            | 109   | ~47k tokens |
-| Chat assistant       | `discovery,messages`                             | 28    | ~15k tokens |
-| Community manager    | `discovery,messages,forums,scheduled_events`     | 45    | ~23k tokens |
+| Everything (default) | unset                                            | 109   | ~49k tokens |
+| Chat assistant       | `discovery,messages`                             | 28    | ~17k tokens |
+| Community manager    | `discovery,messages,forums,scheduled_events`     | 45    | ~25k tokens |
 | Moderator            | `discovery,members,moderation,roles,permissions` | 35    | ~13k tokens |
 | Audit and stats      | `discovery,stats,moderation`                     | 7     | ~3k tokens  |
 
@@ -101,7 +101,7 @@ The full set of 109 tools costs about 47k tokens of context when a client loads 
 
 Context sizes are measured on the `tools/list` response (bytes divided by 4). Toolsets: `discovery`, `messages`, `channels`, `permissions`, `members` (includes kick, ban and timeout), `roles`, `moderation` (the audit log), `screening`, `stats`, `forums`, `webhooks`, `scheduled_events`, `invites`, `dm`, `polls`. A toolset brings its whole module, destructive tools included; an unknown name stops the server at startup instead of exposing everything.
 
-Set `DISCORD_MCP_READ_ONLY=true` to keep only the 38 tools annotated `readOnlyHint: true`, about 16k tokens. It narrows `DISCORD_MCP_TOOLSETS` instead of replacing it: `discovery,messages` then exposes 12 tools, about 6k tokens. A selection with no read-only tool left, such as `channels` alone, stops the server at startup.
+Set `DISCORD_MCP_READ_ONLY=true` to keep only the 38 tools annotated `readOnlyHint: true`, about 18k tokens. It narrows `DISCORD_MCP_TOOLSETS` instead of replacing it: `discovery,messages` then exposes 12 tools, about 8k tokens. A selection with no read-only tool left, such as `channels` alone, stops the server at startup.
 
 ## Safety
 

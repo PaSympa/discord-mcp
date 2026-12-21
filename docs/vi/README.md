@@ -84,13 +84,13 @@ Bạn cũng có thể cài một lần bằng `npm i -g @pasympa/discord-mcp`, l
 
 ## Chỉ mở những gì bạn cần
 
-Bộ đầy đủ 109 tool tốn khoảng 47k token ngữ cảnh khi client nạp hết. Đa số trợ lý chỉ cần một phần nhỏ: hãy đặt `DISCORD_MCP_TOOLSETS` thành các toolset bạn muốn.
+Bộ đầy đủ 109 tool tốn khoảng 49k token ngữ cảnh khi client nạp hết. Đa số trợ lý chỉ cần một phần nhỏ: hãy đặt `DISCORD_MCP_TOOLSETS` thành các toolset bạn muốn.
 
 | Hồ sơ                 | `DISCORD_MCP_TOOLSETS`                           | Số tool | Ngữ cảnh   |
 | --------------------- | ------------------------------------------------ | ------- | ---------- |
-| Tất cả (mặc định)     | không đặt                                        | 109     | ~47k token |
-| Trợ lý trò chuyện     | `discovery,messages`                             | 28      | ~15k token |
-| Quản lý cộng đồng     | `discovery,messages,forums,scheduled_events`     | 45      | ~23k token |
+| Tất cả (mặc định)     | không đặt                                        | 109     | ~49k token |
+| Trợ lý trò chuyện     | `discovery,messages`                             | 28      | ~17k token |
+| Quản lý cộng đồng     | `discovery,messages,forums,scheduled_events`     | 45      | ~25k token |
 | Kiểm duyệt viên       | `discovery,members,moderation,roles,permissions` | 35      | ~13k token |
 | Kiểm toán và thống kê | `discovery,stats,moderation`                     | 7       | ~3k token  |
 
@@ -103,7 +103,7 @@ Bộ đầy đủ 109 tool tốn khoảng 47k token ngữ cảnh khi client nạ
 
 Dung lượng ngữ cảnh được đo trên phản hồi `tools/list` (số byte chia 4). Các toolset: `discovery`, `messages`, `channels`, `permissions`, `members` (gồm kick, ban và timeout), `roles`, `moderation` (nhật ký kiểm toán), `screening`, `stats`, `forums`, `webhooks`, `scheduled_events`, `invites`, `dm`, `polls`. Một toolset mang theo cả module của nó, kể cả các tool có tính hủy diệt; một tên không tồn tại sẽ khiến server dừng ngay khi khởi động thay vì mở toàn bộ tool.
 
-Đặt `DISCORD_MCP_READ_ONLY=true` để chỉ giữ 38 tool được đánh dấu `readOnlyHint: true`, khoảng 16k token. Biến này thu hẹp `DISCORD_MCP_TOOLSETS` chứ không thay thế nó: `discovery,messages` khi đó chỉ mở 12 tool, khoảng 6k token. Nếu lựa chọn không còn tool chỉ-đọc nào, ví dụ chỉ có `channels`, server sẽ dừng khi khởi động.
+Đặt `DISCORD_MCP_READ_ONLY=true` để chỉ giữ 38 tool được đánh dấu `readOnlyHint: true`, khoảng 18k token. Biến này thu hẹp `DISCORD_MCP_TOOLSETS` chứ không thay thế nó: `discovery,messages` khi đó chỉ mở 12 tool, khoảng 8k token. Nếu lựa chọn không còn tool chỉ-đọc nào, ví dụ chỉ có `channels`, server sẽ dừng khi khởi động.
 
 ## An toàn
 

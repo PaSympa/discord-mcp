@@ -227,6 +227,12 @@ test("get_channel_info names a type discord.js does not know as list_channels do
   });
 });
 
+test("get_channel_info answers for an unknown type without a name or a parent", async () => {
+  const bare = { ...UNKNOWN, name: null, parent_id: null, thread_metadata: { archived: false } };
+  const { name, parent_id } = await read(bare as unknown as typeof UNKNOWN);
+  assert.deepEqual([name, parent_id], ["", undefined]);
+});
+
 test("get_channel_info keeps the allow-list on a type discord.js does not know", async () => {
   process.env.DISCORD_ALLOWED_GUILDS = id(500);
   serve(UNKNOWN);

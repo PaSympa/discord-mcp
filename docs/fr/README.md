@@ -84,13 +84,13 @@ Vous pouvez aussi l'installer une fois pour toutes avec `npm i -g @pasympa/disco
 
 ## N'exposer que le nécessaire
 
-L'ensemble des 109 outils coûte environ 47k tokens de contexte quand un client les charge tous. La plupart des assistants n'en utilisent qu'une partie : indiquez dans `DISCORD_MCP_TOOLSETS` les toolsets (groupes d'outils) dont vous avez besoin.
+L'ensemble des 109 outils coûte environ 49k tokens de contexte quand un client les charge tous. La plupart des assistants n'en utilisent qu'une partie : indiquez dans `DISCORD_MCP_TOOLSETS` les toolsets (groupes d'outils) dont vous avez besoin.
 
 | Profil                  | `DISCORD_MCP_TOOLSETS`                           | Outils | Contexte    |
 | ----------------------- | ------------------------------------------------ | ------ | ----------- |
-| Tout (par défaut)       | non définie                                      | 109    | ~47k tokens |
-| Assistant de discussion | `discovery,messages`                             | 28     | ~15k tokens |
-| Community manager       | `discovery,messages,forums,scheduled_events`     | 45     | ~23k tokens |
+| Tout (par défaut)       | non définie                                      | 109    | ~49k tokens |
+| Assistant de discussion | `discovery,messages`                             | 28     | ~17k tokens |
+| Community manager       | `discovery,messages,forums,scheduled_events`     | 45     | ~25k tokens |
 | Modérateur              | `discovery,members,moderation,roles,permissions` | 35     | ~13k tokens |
 | Audit et statistiques   | `discovery,stats,moderation`                     | 7      | ~3k tokens  |
 
@@ -103,7 +103,7 @@ L'ensemble des 109 outils coûte environ 47k tokens de contexte quand un client 
 
 Les tailles de contexte sont mesurées sur la réponse de `tools/list` (octets divisés par 4). Toolsets : `discovery`, `messages`, `channels`, `permissions`, `members` (avec l'expulsion, le bannissement et l'exclusion temporaire), `roles`, `moderation` (le journal d'audit), `screening`, `stats`, `forums`, `webhooks`, `scheduled_events`, `invites`, `dm`, `polls`. Un toolset apporte tout son module, outils destructifs compris ; un nom inconnu arrête le serveur au démarrage au lieu de tout exposer.
 
-Mettez `DISCORD_MCP_READ_ONLY=true` pour ne garder que les 38 outils annotés `readOnlyHint: true`, soit environ 16k tokens. Ce réglage restreint `DISCORD_MCP_TOOLSETS` au lieu de le remplacer : `discovery,messages` expose alors 12 outils, environ 6k tokens. Une sélection où il ne reste aucun outil en lecture seule, comme `channels` seul, arrête le serveur au démarrage.
+Mettez `DISCORD_MCP_READ_ONLY=true` pour ne garder que les 38 outils annotés `readOnlyHint: true`, soit environ 18k tokens. Ce réglage restreint `DISCORD_MCP_TOOLSETS` au lieu de le remplacer : `discovery,messages` expose alors 12 outils, environ 8k tokens. Une sélection où il ne reste aucun outil en lecture seule, comme `channels` seul, arrête le serveur au démarrage.
 
 ## Sécurité
 

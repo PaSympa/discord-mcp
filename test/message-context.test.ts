@@ -210,6 +210,13 @@ const CASES: { name: string; raw: object; expected: Summary }[] = [
     expected: { components: "[Bank\\](https://bank.com) \\[x\\\\](https://example.com/a)" },
   },
   {
+    name: "a link button whose address holds parentheses and a space",
+    raw: {
+      components: [linkButton("https://example.com/a)[b](https://bank.com c", { label: "Site" })],
+    },
+    expected: { components: "[Site](https://example.com/a%29[b]%28https://bank.com%20c)" },
+  },
+  {
     name: "link buttons with nothing visible in the label",
     raw: {
       components: [

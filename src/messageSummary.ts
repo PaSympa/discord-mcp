@@ -78,11 +78,16 @@ function* walkComponents(components: Components): Generator<APIMessageComponent>
 
 /**
  * A link button as a Markdown link, or its address alone when nothing in it is visible.
- * Brackets are escaped, so a label cannot close the link early and show another address.
+ * Brackets, and parentheses in the address, are escaped: neither part can close the link
+ * early and show another address.
  */
 function linkText({ label, emoji, url }: APIButtonComponentWithURL): string {
   const text = [label, emoji?.name].find((name) => name && /[^\s\p{Cc}\p{Cf}]/u.test(name));
-  return text ? `[${text.replace(/[\\[\]]/g, "\\$&")}](${url})` : url;
+  if (!text) return url;
+  const address = url
+    .replace(/[()]/g, (c) => (c === "(" ? "%28" : "%29"))
+    .replace(/\s/g, encodeURIComponent);
+  return `[${text.replace(/[\\[\]]/g, "\\$&")}](${address})`;
 }
 
 /** The text a reader sees in the components, in order, with link buttons written as Markdown links. */

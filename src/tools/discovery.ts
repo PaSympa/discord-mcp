@@ -92,7 +92,7 @@ async function fetchUnknownTypeChannels(guild: Guild): Promise<UnknownTypeChanne
 /** What get_channel_info reads in Discord's raw channel object. */
 interface RawChannel {
   id: string;
-  name: string;
+  name?: string | null;
   type: ChannelType;
   guild_id?: string;
   flags?: number;
@@ -304,18 +304,22 @@ const tools = [
       const raw = (await discord.rest.get(Routes.channel(channel_id))) as RawChannel;
       if (!raw.guild_id) throw new Error(`Channel ${channel_id} is a DM, not a server channel.`);
       assertAllowedGuild(raw.guild_id);
-      assertCanSee({ ...raw, flags: new ChannelFlagsBitField(raw.flags ?? 0) });
+      assertCanSee({
+        ...raw,
+        name: raw.name ?? "",
+        flags: new ChannelFlagsBitField(raw.flags ?? 0),
+      });
       const { type, thread_metadata: thread } = raw;
       const channels = discord.guilds.cache.get(raw.guild_id)?.channels.cache;
       const parent = raw.parent_id && channels?.get(raw.parent_id);
       const parentName = parent && !isObfuscated(parent) ? parent.name : undefined;
       return structured({
         id: raw.id,
-        name: raw.name,
+        name: raw.name ?? "",
         type: ChannelType[type] ?? `Unknown(${type})`,
         ...(thread
           ? {
-              parent_id: raw.parent_id,
+              parent_id: raw.parent_id ?? undefined,
               parent_name: parentName,
               archived: thread.archived,
               locked: thread.locked ?? false,

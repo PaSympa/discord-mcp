@@ -15,6 +15,7 @@
 
 ### Changed
 
+- The plugin's `moderation-sweep` and `channel-digest` skills also check forwarded messages and Components V2 text, where `content` is empty
 - Sixteen tool descriptions name what the tools already do, such as Attach Files for attachments, `member_counts` in `discord_list_roles`, and one message by ID with `around` in `discord_read_messages`. The message tools for channels and webhooks point to each other, so a client picks the right one
 
 ### Fixed

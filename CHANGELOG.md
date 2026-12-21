@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [2.8.0] - 2026-12-22
 
 ### Added
 
@@ -13,6 +13,7 @@
 - An invalid HTTP setting stops the server with one line on stderr, `discord-mcp:` then the message, as the other settings do since 2.7.0. This covers a missing, short or malformed `DISCORD_MCP_HTTP_TOKEN`, one equal to `DISCORD_TOKEN`, and an invalid `DISCORD_MCP_HTTP_PORT` or `DISCORD_MCP_HTTP_ALLOWED_HOSTS` entry. An address or port the server cannot listen on, such as a port already in use, stops it the same way and names the host and port it tried. It used to print a stack trace. For every setting, a control character in a value the message quotes, such as a newline, is printed escaped, as `\n`, so the message stays on one line
 - `discord_get_guild_info` describes `channelCount` in its output schema: the channels in the bot's cache, threads included. `channels.total` of `discord_get_server_stats` also counts the channel types discord.js does not model, such as a server hub, so it can be higher
 - The README has a Related projects section that links to Discord MCP by Orygn, another MCP server for Discord
+- The README, the plugin README, CONTRIBUTING and SECURITY are available in Vietnamese and French. Vietnamese translation contributed by [@thangnm93](https://github.com/thangnm93) in [#289](https://github.com/PaSympa/discord-mcp/pull/289)
 
 ### Fixed
 
@@ -21,7 +22,7 @@
 - A failed login says how to fix it: where to find the bot token when it is wrong, and which privileged intents to enable, or which variables turn them off, when Discord refuses them
 - `discord_set_role_permission` and `discord_set_member_permission` refuse a call with no flag, which changed no permission but reported an update, and a flag given in both `allow` and `deny`, which was silently denied
 - A channel tool called with a thread says so. It names the parent channel, whose permissions the thread takes, and `discord_update_forum_post`, which renames, archives or locks any thread. It used to say the channel was not a guild channel or did not exist
-- `DISCORD_MCP_TOOLSETS=constructor`, or another name every JavaScript object has, stops the server with the list of known toolsets instead of a stack trace
+- `DISCORD_MCP_TOOLSETS=constructor`, or another name every JavaScript object has, stops the server with the list of known toolsets instead of a stack trace. A permission flag with such a name is refused too
 
 ## [2.7.1] - 2026-12-07
 

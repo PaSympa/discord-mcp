@@ -23,11 +23,10 @@ import {
   fetchChannelChecked,
   getThreadChannel,
   assertCanAttach,
-  assertCanReadHistory,
   restWithoutRetry,
 } from "../client.js";
 import { MAX_FETCH_LIMIT, MIN_ARCHIVED_THREAD_LIMIT } from "../constants.js";
-import { embedSummary, embedField } from "../embeds.js";
+import { fetchMessages, messageSummary, summarizeMessage } from "../messageSummary.js";
 import {
   defineTool,
   defineModule,
@@ -37,8 +36,6 @@ import {
   messageText,
   textUpTo,
   structured,
-  messageAuthor,
-  messageAuthorShape,
 } from "./define.js";
 
 const threadId = snowflake.describe("ID (snowflake) of the forum post (thread).");
@@ -252,7 +249,7 @@ const tools = [
   defineTool({
     name: "discord_get_forum_post",
     description:
-      "Get a forum post's details (title, archived/locked state, applied tags, message count) plus its recent messages, oldest-to-newest. Read-only. Pass the post's thread_id. Requires the View Channel and Read Message History permissions on the forum; without Read Message History an empty message list fails with an error naming the permission. Returns a JSON object. Find posts with discord_list_forum_threads; to page through a long post, use discord_read_messages with its thread ID.",
+      "Get a forum post's details (title, archived/locked state, applied tags, message count) plus its recent messages, oldest-to-newest. Read-only. Pass the post's thread_id. Requires the View Channel and Read Message History permissions on the forum; without Read Message History an empty message list fails with an error naming the permission. Returns a JSON object, whose messages have the same context keys as discord_read_messages. Find posts with discord_list_forum_threads; to page through a long post, use discord_read_messages with its thread ID.",
     annotations: { title: "Get forum post", readOnlyHint: true, openWorldHint: true },
     longResult: true,
     schema: z.object({
@@ -261,22 +258,10 @@ const tools = [
         .default(20)
         .describe("How many recent messages to include (1–100). Default 20."),
     }),
-    outputSchema: threadSummary.extend({
-      messages: z.array(
-        z.object({
-          id: z.string(),
-          author: z.string(),
-          ...messageAuthorShape,
-          content: z.string(),
-          timestamp: z.string(),
-          embeds: z.array(embedSummary).optional(),
-        }),
-      ),
-    }),
+    outputSchema: threadSummary.extend({ messages: z.array(messageSummary) }),
     handle: async ({ thread_id, limit }) => {
       const thread = await getThreadChannel(thread_id);
-      const messages = await thread.messages.fetch({ limit, cache: false });
-      if (messages.size === 0) assertCanReadHistory(thread);
+      const messages = await fetchMessages(thread, { limit });
       const result = {
         id: thread.id,
         name: thread.name,
@@ -285,16 +270,7 @@ const tools = [
         messageCount: thread.messageCount,
         appliedTags: thread.appliedTags,
         createdAt: thread.createdAt?.toISOString() ?? null,
-        messages: [...messages.values()]
-          .sort((a, b) => a.createdTimestamp - b.createdTimestamp)
-          .map((m) => ({
-            id: m.id,
-            author: m.author.tag,
-            ...messageAuthor(m.author.id, m.webhookId),
-            content: m.content,
-            timestamp: m.createdAt.toISOString(),
-            ...embedField(m.embeds),
-          })),
+        messages: messages.map(summarizeMessage),
       };
       return structured(result);
     },

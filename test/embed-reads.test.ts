@@ -5,6 +5,7 @@ import { embedField } from "../src/embeds.js";
 import messages from "../src/tools/messages.js";
 import forums from "../src/tools/forums.js";
 import dm from "../src/tools/dm.js";
+import { rawMessage, stubGet } from "./raw-message.js";
 
 const GUILD = "111111111111111111";
 const CHANNEL = "333333333333333333";
@@ -21,16 +22,16 @@ interface MessageFixture {
   webhookId?: string;
 }
 
-function stubMessages(items: MessageFixture[]) {
-  const built = items.map(builtMessage);
+function stubMessages(body: unknown) {
   const channel = {
+    id: CHANNEL,
     name: "chan",
     guildId: GUILD,
     isDMBased: () => false,
     isTextBased: () => true,
-    messages: { fetch: async () => new Map(built.map((m) => [m.id, m])) },
   };
   mock.method(discord.channels, "fetch", async () => channel as never);
+  stubGet(body);
 }
 
 const read = () => messages.handlers.get("discord_read_messages")!;
@@ -133,19 +134,14 @@ test("embedField accepts the raw APIEmbed shape a search hit carries", () => {
 
 const EMBED = { title: "🌏 새 방문자", fields: [{ name: "위치", value: "KR" }] };
 
-function builtMessage(m: MessageFixture) {
-  return {
+const toRaw = (m: MessageFixture) =>
+  rawMessage({
     id: m.id,
     content: m.content,
-    author: { id: m.authorId ?? MEMBER, tag: "someone" },
-    webhookId: m.webhookId ?? null,
-    createdAt: new Date("2026-01-01T00:00:00.000Z"),
-    createdTimestamp: 1767225600000,
+    author: { id: m.authorId ?? MEMBER, username: "someone", discriminator: "0" },
+    ...(m.webhookId ? { webhook_id: m.webhookId } : {}),
     embeds: m.embeds ?? [],
-    attachments: { size: 0 },
-    pinned: false,
-  };
-}
+  });
 
 /** Each message-reading tool, with a stub that serves `items` and the list key it answers under. */
 const READERS: {
@@ -157,7 +153,7 @@ const READERS: {
     name: "discord_read_messages",
     key: "messages",
     call: (items) => {
-      stubMessages(items);
+      stubMessages(items.map(toRaw));
       return read()({ channel_id: CHANNEL });
     },
   },
@@ -165,7 +161,7 @@ const READERS: {
     name: "discord_search_messages",
     key: "matches",
     call: (items) => {
-      stubMessages(items);
+      stubMessages(items.map(toRaw));
       return messages.handlers.get("discord_search_messages")!({
         channel_id: CHANNEL,
         keyword: "",
@@ -176,21 +172,10 @@ const READERS: {
     name: "discord_fetch_pinned_messages",
     key: "messages",
     call: (items) => {
-      const channel = {
-        guildId: GUILD,
-        isDMBased: () => false,
-        isTextBased: () => true,
-        messages: {
-          fetchPins: async () => ({
-            items: items.map((m) => ({
-              message: builtMessage(m),
-              pinnedAt: new Date("2026-01-02T00:00:00.000Z"),
-            })),
-            hasMore: false,
-          }),
-        },
-      };
-      mock.method(discord.channels, "fetch", async () => channel as never);
+      stubMessages({
+        items: items.map((m) => ({ message: toRaw(m), pinned_at: "2026-01-02T00:00:00Z" })),
+        has_more: false,
+      });
       return messages.handlers.get("discord_fetch_pinned_messages")!({ channel_id: CHANNEL });
     },
   },
@@ -198,16 +183,7 @@ const READERS: {
     name: "discord_search_guild_messages",
     key: "matches",
     call: (items) => {
-      const raw = items.map((m) => ({
-        id: m.id,
-        content: m.content,
-        timestamp: "2026-01-01T00:00:00.000Z",
-        channel_id: CHANNEL,
-        author: { id: m.authorId ?? MEMBER, username: "someone", discriminator: "0" },
-        ...(m.webhookId ? { webhook_id: m.webhookId } : {}),
-        embeds: m.embeds ?? [],
-      }));
-      mock.method(discord.rest, "get", async () => ({ messages: raw.map((r) => [r]) }));
+      stubGet({ messages: items.map((m) => [toRaw(m)]) });
       mock.method(
         discord.guilds,
         "fetch",
@@ -233,8 +209,8 @@ const READERS: {
         appliedTags: [],
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
         isThread: () => true,
-        messages: { fetch: async () => new Map(items.map((m) => [m.id, builtMessage(m)])) },
       };
+      stubGet(items.map(toRaw));
       mock.method(discord.channels, "fetch", async () => thread as never);
       return forums.handlers.get("discord_get_forum_post")!({ thread_id: CHANNEL });
     },
@@ -270,7 +246,6 @@ test("every message-reading tool advertises the embed field", () => {
     const json = JSON.stringify(definition.outputSchema);
     assert.ok(json.includes("embeds"), `${name} must advertise embeds in its outputSchema`);
   }
-  // get_forum_post lives in another module and carries its own message shape.
   const forumPost = forums.definitions.find((d) => d.name === "discord_get_forum_post");
   assert.ok(forumPost, "discord_get_forum_post should be defined");
   assert.ok(

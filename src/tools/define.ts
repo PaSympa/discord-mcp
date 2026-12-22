@@ -190,6 +190,7 @@ interface RegisteredTool {
   annotations?: ToolAnnotations;
   inputSchema: ObjectSchema;
   outputSchema?: ObjectSchema;
+  _meta?: Record<string, unknown>;
   run(args: Record<string, unknown>, ctx?: ToolContext): Promise<ToolResult>;
 }
 
@@ -202,6 +203,8 @@ function strictInput<S extends z.ZodType>(schema: S): S {
   return schema instanceof z.ZodObject ? (schema.strict() as unknown as S) : schema;
 }
 
+const LONG_RESULT_CHARS = 150_000;
+
 /**
  * Declares one tool from a single source of truth: the zod `schema` derives the
  * client-facing `inputSchema` and validates incoming args, so `handle` receives
@@ -213,6 +216,8 @@ function strictInput<S extends z.ZodType>(schema: S): S {
  * match); a non-conforming one is rejected: the call returns an `isError` result
  * and the mismatch is logged, because conformance is a spec MUST and SDK clients
  * reject non-conforming results anyway.
+ * `longResult` is for a tool whose normal result can pass 50,000 characters: Claude Code
+ * then keeps it in the conversation up to {@link LONG_RESULT_CHARS}, not in a file.
  */
 export function defineTool<S extends z.ZodType>(tool: {
   name: string;
@@ -220,6 +225,7 @@ export function defineTool<S extends z.ZodType>(tool: {
   annotations?: ToolAnnotations;
   schema: S;
   outputSchema?: z.ZodType;
+  longResult?: boolean;
   handle(args: z.infer<S>, ctx: ToolContext): Promise<ToolResult>;
 }): RegisteredTool {
   const { outputSchema } = tool;
@@ -230,6 +236,7 @@ export function defineTool<S extends z.ZodType>(tool: {
     annotations: tool.annotations,
     inputSchema: toInputSchema(schema),
     outputSchema: outputSchema ? toOutputSchema(outputSchema) : undefined,
+    _meta: tool.longResult ? { "anthropic/maxResultSizeChars": LONG_RESULT_CHARS } : undefined,
     run: async (args, ctx = {}) => {
       const result = await tool.handle(schema.parse(args), ctx);
       if (outputSchema && result.structuredContent !== undefined) {
@@ -271,6 +278,7 @@ export function defineModule(tools: RegisteredTool[]): ToolModule {
     annotations: t.annotations,
     inputSchema: t.inputSchema,
     ...(t.outputSchema ? { outputSchema: t.outputSchema } : {}),
+    ...(t._meta ? { _meta: t._meta } : {}),
   }));
   const handlers = new Map<string, RegisteredTool["run"]>();
   for (const t of tools) {

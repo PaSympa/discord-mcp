@@ -14,6 +14,7 @@ import permissions from "../src/tools/permissions.js";
 import channels from "../src/tools/channels.js";
 import discovery from "../src/tools/discovery.js";
 import stats from "../src/tools/stats.js";
+import { rawMessage, stubGet } from "./raw-message.js";
 
 /**
  * Real structures from raw gateway payloads, as in embed-permissions.test.ts, so the
@@ -328,30 +329,22 @@ test("isObfuscated is true on the hidden flag alone and on the placeholder name 
 
 const cached = <T>(id: string) => discord.channels.cache.get(id) as unknown as T;
 
-type MessageReader = {
-  messages: {
-    fetch: (...args: unknown[]) => Promise<unknown>;
-    fetchPins: (...args: unknown[]) => Promise<unknown>;
-  };
-};
+type MessageReader = { messages: { fetch: (...args: unknown[]) => Promise<unknown> } };
 
 /** Stubs every message request on a channel, as Discord answers them without Read Message History. */
 function stubEmptyHistory(channelId: string) {
   const channel = cached<MessageReader>(channelId);
   const fetch = mock.method(channel.messages, "fetch", async () => new Collection());
-  const fetchPins = mock.method(channel.messages, "fetchPins", async () => ({
-    items: [],
-    hasMore: false,
-  }));
+  const get = mock.method(discord.rest, "get", (async (route: string) =>
+    route === Routes.channelMessagesPins(channelId)
+      ? { items: [], has_more: false }
+      : []) as never);
   const post = mock.method(discord.rest, "post", async () => undefined);
   const remove = mock.method(discord.rest, "delete", async () => undefined);
   // get_forum_post force-fetches the thread; hand back the cached structure.
   mock.method(discord.channels, "fetch", async (id: string) => discord.channels.cache.get(id));
   return () =>
-    fetch.mock.callCount() +
-    fetchPins.mock.callCount() +
-    post.mock.callCount() +
-    remove.mock.callCount();
+    fetch.mock.callCount() + get.mock.callCount() + post.mock.callCount() + remove.mock.callCount();
 }
 
 const READERS: Record<string, (id: string) => Promise<{ isError?: boolean }>> = {
@@ -398,28 +391,7 @@ for (const tool of ["discord_read_messages", "discord_search_messages"]) {
 }
 
 test("read_messages does not second-guess a non-empty result", async () => {
-  const channel = cached<MessageReader>(NO_HISTORY);
-  mock.method(
-    channel.messages,
-    "fetch",
-    async () =>
-      new Collection([
-        [
-          "1",
-          {
-            id: "1",
-            author: { id: BOT, tag: "bot" },
-            webhookId: null,
-            content: "hi",
-            createdAt: new Date(0),
-            createdTimestamp: 0,
-            embeds: [],
-            attachments: new Collection(),
-            pinned: false,
-          },
-        ],
-      ]),
-  );
+  stubGet([rawMessage({ channel_id: NO_HISTORY, content: "hi" })]);
   const result = await READERS.discord_read_messages(NO_HISTORY);
   assert.ok(!result.isError);
 });

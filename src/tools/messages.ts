@@ -8,13 +8,18 @@ import {
   ThreadChannel,
   Message,
   MessageReaction,
+  MessageSearchHasType,
   Routes,
   SnowflakeUtil,
   DiscordAPIError,
   RESTJSONErrorCodes,
   Constants,
   PermissionFlagsBits,
+  makeURLSearchParams,
+  type APIMessage,
+  type Attachment,
   type GuildTextBasedChannel,
+  type RESTGetAPIChannelMessagesPinsResult,
 } from "discord.js";
 import { z } from "zod";
 import { formatToolError } from "../errors.js";
@@ -42,18 +47,13 @@ import {
 import {
   MAX_FETCH_LIMIT,
   MAX_PINS_LIMIT,
+  MAX_SEARCH_OFFSET,
   MIN_ARCHIVED_THREAD_LIMIT,
   DEFAULTS,
   AUTO_ARCHIVE_DURATIONS,
 } from "../constants.js";
-import {
-  buildEmbed,
-  embedFieldsShape,
-  embedArraySchema,
-  embedContent,
-  embedSummary,
-  embedField,
-} from "../embeds.js";
+import { buildEmbed, embedFieldsShape, embedArraySchema, embedContent } from "../embeds.js";
+import { fetchMessages, messageSummary, summarizeMessage } from "../messageSummary.js";
 import {
   defineModule,
   defineTool,
@@ -123,15 +123,6 @@ function cursorForInstant(iso: string): string {
   return SnowflakeUtil.generate({ timestamp }).toString();
 }
 
-const messageSummary = z.object({
-  id: z.string(),
-  author: z.string(),
-  ...messageAuthorShape,
-  content: z.string(),
-  timestamp: z.string(),
-  embeds: z.array(embedSummary).optional(),
-});
-
 const attachmentSummary = z.object({
   id: z.string(),
   filename: z.string(),
@@ -146,7 +137,26 @@ const attachmentSummary = z.object({
   duration: z.number().nullable(),
   waveform: z.string().nullable(),
   spoiler: z.boolean(),
+  forwarded: z.literal(true).optional(),
 });
+
+function summarizeAttachment(a: Attachment) {
+  return {
+    id: a.id,
+    filename: a.name,
+    contentType: a.contentType,
+    size: a.size,
+    url: a.url,
+    proxyUrl: a.proxyURL,
+    width: a.width,
+    height: a.height,
+    description: a.description,
+    title: a.title,
+    duration: a.duration,
+    waveform: a.waveform,
+    spoiler: a.spoiler,
+  };
+}
 
 /**
  * Looks up a reaction on a message by emoji argument.
@@ -160,13 +170,6 @@ function findReaction(msg: Message, emoji: string): MessageReaction | undefined 
   const customId = emoji.match(/^<a?:[^:]+:(\d{17,20})>$|^[^:]+:(\d{17,20})$/);
   const key = customId ? (customId[1] ?? customId[2]) : emoji;
   return msg.reactions.cache.get(key);
-}
-
-/** Mirrors discord.js `User#tag`, which raw API users lack. Both "0" and "0000" mean migrated. */
-function userTag(user: { username: string; discriminator: string }): string {
-  return user.discriminator === "0" || user.discriminator === "0000"
-    ? user.username
-    : `${user.username}#${user.discriminator}`;
 }
 
 const channelThreadSummary = z.object({
@@ -417,8 +420,9 @@ const tools = [
   defineTool({
     name: "discord_read_messages",
     description:
-      "Read messages from a text channel or thread, oldest-to-newest. Page backwards by re-calling with before set to the id of the oldest message you received, which walks a channel past the 100-message per-call cap. Requires the View Channel and Read Message History permissions; without Read Message History an empty result fails with an error naming the permission. Returns { messages: [...] } with id, author, content, timestamp, attachment count, pinned flag, and the text of any embeds. Use discord_search_messages or discord_search_guild_messages to filter by keyword, or discord_fetch_pinned_messages for pinned messages only. Use discord_read_dms for the bot's DMs, discord_get_message_attachments for a message's files, or discord_get_forum_post for a forum post's tags and state.",
+      "Read messages from a text channel or thread, oldest-to-newest. Page backwards by re-calling with before set to the id of the oldest message you received, which walks a channel past the 100-message per-call cap. To get one message by ID, pass it as around with limit 1. Requires the View Channel and Read Message History permissions; without Read Message History an empty result fails with an error naming the permission. Returns { messages: [...] } with id, author, content, timestamp, attachment count, pinned flag, the text of any embeds, and context keys when they apply: bot, type (system messages), reply_to, forwarded, edited_at, reactions, poll, stickers and components. Use discord_search_messages or discord_search_guild_messages to filter by keyword, or discord_fetch_pinned_messages for pinned messages only. Use discord_read_dms for the bot's DMs, discord_get_message_attachments for a message's files, or discord_get_forum_post for a forum post's tags and state.",
     annotations: { title: "Read messages", readOnlyHint: true, openWorldHint: true },
+    longResult: true,
     schema: z
       .object({
         channel_id: snowflake.describe("ID (snowflake) of the channel or thread to read from."),
@@ -441,33 +445,19 @@ const tools = [
     handle: async ({ channel_id, limit, before, after, around, since }) => {
       const channel = await getTextChannel(channel_id);
       const resolvedAfter = after ?? (since === undefined ? undefined : cursorForInstant(since));
-      const messages = await channel.messages.fetch({
-        limit,
-        cache: false,
-        before,
-        after: resolvedAfter,
-        around,
-      });
-      if (messages.size === 0) assertCanReadHistory(channel);
-      const result = [...messages.values()]
-        .sort((a, b) => a.createdTimestamp - b.createdTimestamp)
-        .map((m) => ({
-          id: m.id,
-          author: m.author.tag,
-          ...messageAuthor(m.author.id, m.webhookId),
-          content: m.content,
-          timestamp: m.createdAt.toISOString(),
-          ...embedField(m.embeds),
-          attachments: m.attachments.size,
-          pinned: m.pinned,
-        }));
-      return structured({ guild_id: channel.guildId, messages: result });
+      const page = await fetchMessages(channel, { limit, before, after: resolvedAfter, around });
+      const messages = page.map((m) => ({
+        ...summarizeMessage(m),
+        attachments: m.attachments?.length ?? 0,
+        pinned: m.pinned,
+      }));
+      return structured({ guild_id: channel.guildId, messages });
     },
   }),
   defineTool({
     name: "discord_send_message",
     description:
-      "Send a plain-text message to a channel or thread. For rich content (title, color, fields, images) use discord_send_embed; to attach a reply reference to an existing message use discord_reply_message. Requires the bot to have the Send Messages permission (or Send Messages in Threads for a thread). Returns the new message ID. Use discord_send_multiple_embeds for several embeds, discord_forward_message to share an existing message, discord_send_webhook_message to post as a webhook, discord_create_poll for a poll, or discord_send_dm for a DM; in a thread, discord_reply_to_forum does the same.",
+      "Send a message to a channel or thread: text, file attachments or both. For rich content (title, color, fields, images) use discord_send_embed; to attach a reply reference to an existing message use discord_reply_message. Requires the bot to have the Send Messages permission (or Send Messages in Threads for a thread), plus Attach Files for attachments. Returns the new message ID. Use discord_send_multiple_embeds for several embeds, discord_forward_message to share an existing message, discord_send_webhook_message to post as a webhook, discord_create_poll for a poll, or discord_send_dm for a DM; in a thread, discord_reply_to_forum does the same.",
     annotations: {
       title: "Send message",
       readOnlyHint: false,
@@ -504,7 +494,7 @@ const tools = [
   defineTool({
     name: "discord_reply_message",
     description:
-      "Reply to a specific message, attaching a reply reference so clients show it as a threaded reply. Use discord_send_message for a standalone message with no reference. Requires the Read Message History and Send Messages permissions (or Send Messages in Threads for a thread). Discord refuses some system messages as reply targets. Returns the new reply's message ID. In a DM, use discord_reply_dm; discord_reply_to_forum posts in a thread without a reply reference.",
+      "Reply to a specific message, attaching a reply reference so clients show it as a threaded reply. Use discord_send_message for a standalone message with no reference. Requires the Read Message History and Send Messages permissions (or Send Messages in Threads for a thread), plus Attach Files for attachments. Discord refuses some system messages as reply targets. Returns the new reply's message ID. In a DM, use discord_reply_dm; discord_reply_to_forum posts in a thread without a reply reference.",
     annotations: {
       title: "Reply to message",
       readOnlyHint: false,
@@ -998,7 +988,7 @@ const tools = [
   defineTool({
     name: "discord_send_embed",
     description:
-      "Send a single rich embed (title, description, color, fields, author, footer, images, timestamp). Set content to add plain text above the embed in the same message. Use discord_send_message for plain text, or discord_send_multiple_embeds to send several embeds at once. Requires the Embed Links and Send Messages permissions (or Send Messages in Threads for a thread). Returns the new message ID. For a DM, use discord_send_dm_embed.",
+      "Send a single rich embed (title, description, color, fields, author, footer, images, timestamp). Set content to add plain text above the embed in the same message. Use discord_send_message for plain text, or discord_send_multiple_embeds to send several embeds at once. Requires the Embed Links and Send Messages permissions (or Send Messages in Threads for a thread), plus Attach Files for attachments. Returns the new message ID. For a DM, use discord_send_dm_embed.",
     annotations: {
       title: "Send embed",
       readOnlyHint: false,
@@ -1069,7 +1059,7 @@ const tools = [
   defineTool({
     name: "discord_send_multiple_embeds",
     description:
-      "Send up to 10 embeds in a single message, with optional text above them. Use discord_send_embed for a single embed. Requires the Embed Links and Send Messages permissions (or Send Messages in Threads for a thread). Returns the new message ID. For text with no embed, use discord_send_message.",
+      "Send up to 10 embeds in a single message, with optional text above them. Use discord_send_embed for a single embed. Requires the Embed Links and Send Messages permissions (or Send Messages in Threads for a thread), plus Attach Files for attachments. Returns the new message ID. For text with no embed, use discord_send_message.",
     annotations: {
       title: "Send multiple embeds",
       readOnlyHint: false,
@@ -1164,7 +1154,7 @@ const tools = [
   defineTool({
     name: "discord_search_messages",
     description:
-      "Keyword search over a channel's recent messages using case-insensitive substring matching. Scans only up to the last 100 messages; it does not search full history. Returns { matches: [...] } with id, author, content, timestamp, and the text of any embeds. Matching checks message content only, so a word that appears only in an embed is not found. Requires the View Channel and Read Message History permissions; without Read Message History an empty scan fails with an error naming the permission. Use discord_read_messages to fetch recent messages without filtering. To search full history, in one channel or the whole server, use discord_search_guild_messages.",
+      "Keyword search over a channel's recent messages using case-insensitive substring matching. Scans only up to the last 100 messages; it does not search full history. Returns { matches: [...] } with id, author, content, timestamp, the text of any embeds, and the same context keys as discord_read_messages. Matching checks message content only, so a word that appears only in an embed is not found. Requires the View Channel and Read Message History permissions; without Read Message History an empty scan fails with an error naming the permission. Use discord_read_messages to fetch recent messages without filtering. To search full history, in one channel or the whole server, use discord_search_guild_messages.",
     annotations: { title: "Search messages", readOnlyHint: true, openWorldHint: true },
     schema: z.object({
       channel_id: snowflake.describe("ID (snowflake) of the channel or thread to search."),
@@ -1176,73 +1166,93 @@ const tools = [
     outputSchema: z.object({ matches: z.array(messageSummary) }),
     handle: async ({ channel_id, keyword, limit }) => {
       const channel = await getTextChannel(channel_id);
-      const messages = await channel.messages.fetch({ limit, cache: false });
-      if (messages.size === 0) assertCanReadHistory(channel);
       const needle = keyword.toLowerCase();
-      const matches = [...messages.values()]
+      const matches = (await fetchMessages(channel, { limit }))
         .filter((m) => m.content.toLowerCase().includes(needle))
-        .sort((a, b) => a.createdTimestamp - b.createdTimestamp)
-        .map((m) => ({
-          id: m.id,
-          author: m.author.tag,
-          ...messageAuthor(m.author.id, m.webhookId),
-          content: m.content,
-          timestamp: m.createdAt.toISOString(),
-          ...embedField(m.embeds),
-        }));
+        .map(summarizeMessage);
       return structured({ matches });
     },
   }),
   defineTool({
     name: "discord_search_guild_messages",
     description:
-      "Search for messages across all channels in a guild using Discord's native search API. Returns at most 25 messages matching the query with channel context, with no way to page past them. Age-restricted (NSFW) channels are left out. Requires the Read Message History permission and the Message Content privileged intent, enabled in the Developer Portal. While Discord is still building the server's search index, the call fails and says how many seconds to wait. Use discord_search_messages for a substring scan of one channel's last 100 messages. To read the messages around a hit, use discord_read_messages with around.",
+      "Search for messages across all channels in a guild using Discord's native search API. Returns { matches: [...], total, hasMore, nextOffset }, up to 25 matches per call. While hasMore is true pass nextOffset back as `offset`, even after a short or empty page. A null nextOffset with hasMore true means Discord's offset limit is reached: restart at offset 0 with the last id received as `before` (sort newest) or `after` (sort oldest); with sort relevance, narrow the filters. Each match has the same context keys as discord_read_messages except reactions, which Discord leaves out of its search. Age-restricted (NSFW) channels are left out. Requires the Read Message History permission and the Message Content privileged intent, enabled in the Developer Portal. While Discord is still building the server's search index, the call fails and says how many seconds to wait. Use discord_search_messages for a substring scan of one channel's last 100 messages. To read the messages around a hit, use discord_read_messages with around.",
     annotations: { title: "Search guild messages", readOnlyHint: true, openWorldHint: true },
     schema: z.object({
       guild_id: guildId,
-      query: z.string().describe("Search query (case-insensitive)."),
+      query: z
+        .string()
+        .optional()
+        .describe("Search query (case-insensitive). Omit to search by filters alone."),
       channel_id: snowflake.optional().describe("Optional. Restrict search to this channel ID."),
       author_id: snowflake.optional().describe("Optional. Only show messages from this user ID."),
+      mentions: snowflake.optional().describe("Only messages that mention this user ID."),
+      has: z
+        .array(z.enum(MessageSearchHasType))
+        .min(1)
+        .optional()
+        .describe(
+          "Keep messages with any of these kinds, minus those with a kind prefixed by -. snapshot: forwarded.",
+        ),
+      pinned: z.boolean().default(false).describe("Only pinned messages. Default false."),
+      before: snowflake
+        .optional()
+        .describe("Only messages older than this message ID; combines with after."),
+      after: snowflake.optional().describe("Only messages newer than this message ID."),
+      sort: z.enum(["newest", "oldest", "relevance"]).default("newest").describe("Default newest."),
+      offset: intIn(0, MAX_SEARCH_OFFSET)
+        .default(0)
+        .describe("Results to skip (0–9975): the previous nextOffset. Default 0."),
       limit: intIn(1, 25).default(25).describe("Max messages to return (1–25). Default 25."),
     }),
     outputSchema: z.object({
       matches: z.array(
-        messageSummary.extend({
+        // Discord's search index leaves reactions out.
+        messageSummary.omit({ reactions: true }).extend({
           channel_id: z.string(),
           channel_name: z.string(),
         }),
       ),
+      total: z.number().describe("May count just-deleted messages."),
+      hasMore: z.boolean(),
+      nextOffset: z.number().nullable(),
     }),
-    handle: async ({ guild_id, query, channel_id, author_id, limit }) => {
-      const searchParams: Record<string, string> = { content: query, limit: String(limit) };
+    handle: async ({
+      guild_id,
+      query,
+      channel_id,
+      author_id,
+      mentions,
+      has = [],
+      pinned,
+      before,
+      after,
+      sort,
+      offset,
+      limit,
+    }) => {
+      const searchParams: Record<string, string> = { limit: String(limit) };
+      if (query !== undefined) searchParams.content = query;
       if (channel_id) searchParams.channel_id = channel_id;
       if (author_id) searchParams.author_id = author_id;
+      if (mentions) searchParams.mentions = mentions;
+      if (pinned) searchParams.pinned = "true";
+      if (before) searchParams.max_id = before;
+      if (after) searchParams.min_id = after;
+      if (sort === "oldest") searchParams.sort_order = "asc";
+      if (sort === "relevance") searchParams.sort_by = "relevance";
+      if (offset > 0) searchParams.offset = String(offset);
 
       const searchUrlParams = new URLSearchParams(searchParams);
+      for (const kind of has) searchUrlParams.append("has", kind);
       const result = await discord.rest.get(Routes.guildMessagesSearch(guild_id), {
         query: searchUrlParams,
       });
 
       const data = result as {
-        messages?: Array<
-          Array<{
-            id: string;
-            content: string;
-            timestamp: string;
-            channel_id: string;
-            author: { id: string; username: string; discriminator: string };
-            webhook_id?: string;
-            embeds?: {
-              title?: string;
-              description?: string;
-              url?: string;
-              fields?: { name: string; value: string }[];
-              author?: { name: string };
-              footer?: { text: string };
-            }[];
-          }>
-        >;
+        messages?: APIMessage[][];
         retry_after?: number;
+        total_results?: number;
       };
       // Discord answers 202 with an index-not-ready body that carries no `messages`
       // key while it builds the guild's search index.
@@ -1251,12 +1261,8 @@ const tools = [
           `Discord is still building this server's message search index. Retry in ${Math.ceil(data.retry_after ?? 5)}s.`,
         );
       const matches = data.messages.flat().map((m) => ({
-        id: m.id,
-        author: userTag(m.author),
-        ...messageAuthor(m.author.id, m.webhook_id),
-        content: m.content,
+        ...summarizeMessage(m),
         timestamp: m.timestamp,
-        ...embedField(m.embeds ?? []),
         channel_id: m.channel_id,
         channel_name: "",
       }));
@@ -1266,7 +1272,17 @@ const tools = [
         match.channel_name = guild.channels.cache.get(match.channel_id)?.name ?? "unknown";
       }
 
-      return structured({ matches });
+      // Discord takes `limit` entries of its index, then drops the deleted messages among
+      // them: the next page starts `limit` further, whatever this one holds.
+      const next = offset + limit;
+      const total = data.total_results ?? offset + matches.length;
+      const hasMore = next < total;
+      return structured({
+        matches,
+        total,
+        hasMore,
+        nextOffset: hasMore && next <= MAX_SEARCH_OFFSET ? next : null,
+      });
     },
   }),
   defineTool({
@@ -1435,7 +1451,7 @@ const tools = [
   defineTool({
     name: "discord_get_message_attachments",
     description:
-      "List the file attachments of a message. Returns { attachments: [...] } with id, filename, title (the original name when Discord strips non-ASCII from filename), url, proxyUrl, contentType, size in bytes, width, height, alt-text description, voice-message duration and waveform, spoiler flag. Discord signs CDN urls with a 24-hour expiry and does not re-sign on every fetch; re-call this tool if a stored url has expired. Requires the View Channel and Read Message History permissions. Without the Message Content privileged intent, enabled in the Developer Portal, Discord returns no attachments for other users' messages unless they mention the bot. A forwarded message's files sit in its snapshot and are not listed. Read-only. Use discord_read_messages to find messages with attachments.",
+      "List the file attachments of a message. Returns { attachments: [...] } with id, filename, title (the original name when Discord strips non-ASCII from filename), url, proxyUrl, contentType, size in bytes, width, height, alt-text description, voice-message duration and waveform, spoiler flag. Discord signs CDN urls with a 24-hour expiry and does not re-sign on every fetch; re-call this tool if a stored url has expired. Requires the View Channel and Read Message History permissions. Without the Message Content privileged intent, enabled in the Developer Portal, Discord returns no attachments for other users' messages unless they mention the bot. A forwarded message's files are listed too, with forwarded: true. Read-only. Use discord_read_messages to find messages with attachments.",
     annotations: { title: "Get message attachments", readOnlyHint: true, openWorldHint: true },
     schema: z.object({
       channel_id: channelId.describe(
@@ -1446,29 +1462,20 @@ const tools = [
     outputSchema: z.object({ attachments: z.array(attachmentSummary) }),
     handle: async ({ channel_id, message_id }) => {
       const channel = await getTextChannel(channel_id);
-      const msg = await channel.messages.fetch({ message: message_id, cache: false });
-      const attachments = [...msg.attachments.values()].map((a) => ({
-        id: a.id,
-        filename: a.name,
-        contentType: a.contentType,
-        size: a.size,
-        url: a.url,
-        proxyUrl: a.proxyURL,
-        width: a.width,
-        height: a.height,
-        description: a.description,
-        title: a.title,
-        duration: a.duration,
-        waveform: a.waveform,
-        spoiler: a.spoiler,
-      }));
-      return structured({ attachments });
+      const msg = await channel.messages.fetch({ message: message_id, cache: false, force: true });
+      const forwarded = msg.messageSnapshots.first()?.attachments;
+      return structured({
+        attachments: [
+          ...msg.attachments.map(summarizeAttachment),
+          ...(forwarded?.map((a) => ({ ...summarizeAttachment(a), forwarded: true })) ?? []),
+        ],
+      });
     },
   }),
   defineTool({
     name: "discord_fetch_pinned_messages",
     description:
-      "List a channel's pinned messages, most recently pinned first. Returns { messages: [...], hasMore, nextBefore } with id, author, content, timestamp, pinnedAt, and the text of any embeds. Discord serves at most 50 pins per call, so when hasMore is true pass nextBefore back as `before` to fetch the next page. Requires the View Channel and Read Message History permissions; without Read Message History an empty result fails with an error naming the permission. Use discord_pin_message to change which messages are pinned, or discord_read_messages to read the whole channel.",
+      "List a channel's pinned messages, most recently pinned first. Returns { messages: [...], hasMore, nextBefore } with id, author, content, timestamp, pinnedAt, the text of any embeds, and the same context keys as discord_read_messages. Discord serves at most 50 pins per call, so when hasMore is true pass nextBefore back as `before` to fetch the next page. Requires the View Channel and Read Message History permissions; without Read Message History an empty result fails with an error naming the permission. Use discord_pin_message to change which messages are pinned, or discord_read_messages to read the whole channel.",
     annotations: { title: "Fetch pinned messages", readOnlyHint: true, openWorldHint: true },
     schema: z.object({
       channel_id: snowflake.describe("ID (snowflake) of the channel or thread to list pins from."),
@@ -1490,20 +1497,16 @@ const tools = [
     }),
     handle: async ({ channel_id, limit, before }) => {
       const channel = await getTextChannel(channel_id);
-      const pinned = await channel.messages.fetchPins({ limit, before, cache: false });
+      const pinned = (await discord.rest.get(Routes.channelMessagesPins(channel.id), {
+        query: makeURLSearchParams({ limit, before: before && new Date(before).toISOString() }),
+      })) as RESTGetAPIChannelMessagesPinsResult;
       if (pinned.items.length === 0) assertCanReadHistory(channel);
-      const messages = pinned.items.map(({ message: m, pinnedAt }) => ({
-        id: m.id,
-        author: m.author.tag,
-        ...messageAuthor(m.author.id, m.webhookId),
-        content: m.content,
-        timestamp: m.createdAt.toISOString(),
-        ...embedField(m.embeds),
-        pinnedAt: pinnedAt.toISOString(),
+      const messages = pinned.items.map(({ message, pinned_at }) => ({
+        ...summarizeMessage(message),
+        pinnedAt: new Date(pinned_at).toISOString(),
       }));
       // Pins come back newest first, and hasMore follows the cursor so the two cannot disagree.
-      const oldest = pinned.items.at(-1);
-      const nextBefore = pinned.hasMore && oldest ? oldest.pinnedAt.toISOString() : null;
+      const nextBefore = (pinned.has_more && messages.at(-1)?.pinnedAt) || null;
       return structured({
         guild_id: channel.guildId,
         messages,

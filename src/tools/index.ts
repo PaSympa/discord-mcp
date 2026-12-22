@@ -28,7 +28,7 @@ import dm from "./dm.js";
 import polls from "./polls.js";
 
 /** Every toolset, keyed by the name used in the `DISCORD_MCP_TOOLSETS` env var. */
-const allToolsets: Record<string, ToolModule> = {
+export const allToolsets: Record<string, ToolModule> = {
   discovery,
   messages,
   channels,

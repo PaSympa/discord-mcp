@@ -53,7 +53,7 @@ async function getPoll(channel_id: string, message_id: string): Promise<Poll> {
   return msg.poll;
 }
 
-function summarizePoll(poll: Poll) {
+export function summarizePoll(poll: Poll) {
   return {
     messageId: poll.messageId,
     question: poll.question.text,

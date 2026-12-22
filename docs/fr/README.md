@@ -23,7 +23,7 @@
 
 > Ceci est la traduction française de [README.md](../../README.md), faite à partir du texte anglais de `main` au commit `785a304` (2026-12-17, après la v2.7.1). Le texte anglais est la source : en cas de différence entre les deux, c'est lui qui fait foi. Le code, les commandes, les variables d'environnement, les noms d'outils, le JSON, le TOML et les URL ne sont pas traduits.
 
-**discord-mcp** connecte Claude, Codex, Cursor, VS Code et tout autre client MCP à votre serveur Discord, par l'intermédiaire de votre propre bot. Demandez en langage naturel : votre assistant lit les salons, répond, modère, et gère les rôles, les salons, les forums et les événements, avec 108 outils derrière lui.
+**discord-mcp** connecte Claude, Codex, Cursor, VS Code et tout autre client MCP à votre serveur Discord, par l'intermédiaire de votre propre bot. Demandez en langage naturel : votre assistant lit les salons, répond, modère, et gère les rôles, les salons, les forums et les événements, avec 109 outils derrière lui.
 
 ## Démonstration
 
@@ -84,15 +84,15 @@ Vous pouvez aussi l'installer une fois pour toutes avec `npm i -g @pasympa/disco
 
 ## N'exposer que le nécessaire
 
-L'ensemble des 108 outils coûte environ 45k tokens de contexte quand un client les charge tous. La plupart des assistants n'en utilisent qu'une partie : indiquez dans `DISCORD_MCP_TOOLSETS` les toolsets (groupes d'outils) dont vous avez besoin.
+L'ensemble des 109 outils coûte environ 49k tokens de contexte quand un client les charge tous. La plupart des assistants n'en utilisent qu'une partie : indiquez dans `DISCORD_MCP_TOOLSETS` les toolsets (groupes d'outils) dont vous avez besoin.
 
 | Profil                  | `DISCORD_MCP_TOOLSETS`                           | Outils | Contexte    |
 | ----------------------- | ------------------------------------------------ | ------ | ----------- |
-| Tout (par défaut)       | non définie                                      | 108    | ~45k tokens |
-| Assistant de discussion | `discovery,messages`                             | 27     | ~15k tokens |
-| Community manager       | `discovery,messages,forums,scheduled_events`     | 44     | ~22k tokens |
-| Modérateur              | `discovery,members,moderation,roles,permissions` | 34     | ~12k tokens |
-| Audit et statistiques   | `discovery,stats,moderation`                     | 6      | ~2k tokens  |
+| Tout (par défaut)       | non définie                                      | 109    | ~49k tokens |
+| Assistant de discussion | `discovery,messages`                             | 28     | ~17k tokens |
+| Community manager       | `discovery,messages,forums,scheduled_events`     | 45     | ~25k tokens |
+| Modérateur              | `discovery,members,moderation,roles,permissions` | 35     | ~13k tokens |
+| Audit et statistiques   | `discovery,stats,moderation`                     | 7      | ~3k tokens  |
 
 ```json
 "env": {
@@ -103,7 +103,7 @@ L'ensemble des 108 outils coûte environ 45k tokens de contexte quand un client 
 
 Les tailles de contexte sont mesurées sur la réponse de `tools/list` (octets divisés par 4). Toolsets : `discovery`, `messages`, `channels`, `permissions`, `members` (avec l'expulsion, le bannissement et l'exclusion temporaire), `roles`, `moderation` (le journal d'audit), `screening`, `stats`, `forums`, `webhooks`, `scheduled_events`, `invites`, `dm`, `polls`. Un toolset apporte tout son module, outils destructifs compris ; un nom inconnu arrête le serveur au démarrage au lieu de tout exposer.
 
-Mettez `DISCORD_MCP_READ_ONLY=true` pour ne garder que les 37 outils annotés `readOnlyHint: true`, soit environ 15k tokens. Ce réglage restreint `DISCORD_MCP_TOOLSETS` au lieu de le remplacer : `discovery,messages` expose alors 11 outils, environ 6k tokens. Une sélection où il ne reste aucun outil en lecture seule, comme `channels` seul, arrête le serveur au démarrage.
+Mettez `DISCORD_MCP_READ_ONLY=true` pour ne garder que les 38 outils annotés `readOnlyHint: true`, soit environ 18k tokens. Ce réglage restreint `DISCORD_MCP_TOOLSETS` au lieu de le remplacer : `discovery,messages` expose alors 12 outils, environ 8k tokens. Une sélection où il ne reste aucun outil en lecture seule, comme `channels` seul, arrête le serveur au démarrage.
 
 ## Sécurité
 
@@ -393,17 +393,18 @@ Un catalogue qui fixe une version demande la 2.7.0 ou plus récente, par exemple
 
 ## Outils
 
-108 outils répartis en 15 toolsets. Chacun documente dans sa description ses permissions, ses effets de bord et la forme de sa réponse.
+109 outils répartis en 15 toolsets. Chacun documente dans sa description ses permissions, ses effets de bord et la forme de sa réponse.
 
 <details>
-<summary><strong>Découverte</strong> (4 outils)</summary>
+<summary><strong>Découverte</strong> (5 outils)</summary>
 
-| Outil                          | Description                                                                     |
-| ------------------------------ | ------------------------------------------------------------------------------- |
-| `discord_list_guilds`          | Lister tous les serveurs auxquels le bot est connecté                           |
-| `discord_get_guild_info`       | Obtenir les infos détaillées d'un serveur (nom, membres, salons, rôles, boosts) |
-| `discord_list_channels`        | Lister tous les salons d'un serveur, groupés par catégorie                      |
-| `discord_find_channel_by_name` | Trouver un salon par son nom (correspondance partielle)                         |
+| Outil                          | Description                                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------------- |
+| `discord_list_guilds`          | Lister tous les serveurs auxquels le bot est connecté                                       |
+| `discord_get_guild_info`       | Obtenir les infos détaillées d'un serveur (nom, membres, salons, rôles, boosts)             |
+| `discord_list_channels`        | Lister tous les salons d'un serveur, groupés par catégorie                                  |
+| `discord_find_channel_by_name` | Trouver un salon par son nom (correspondance partielle)                                     |
+| `discord_get_channel_info`     | Obtenir les réglages d'un salon ou d'un fil (sujet, mode lent, NSFW, limite d'utilisateurs) |
 
 </details>
 
@@ -453,15 +454,15 @@ Un catalogue qui fixe une version demande la 2.7.0 ou plus récente, par exemple
 <details>
 <summary><strong>Salons</strong> (7 outils)</summary>
 
-| Outil                                 | Description                                                |
-| ------------------------------------- | ---------------------------------------------------------- |
-| `discord_create_channel`              | Créer un salon textuel, un salon vocal ou une catégorie    |
-| `discord_delete_channel`              | Supprimer un salon                                         |
-| `discord_edit_channel`                | Modifier le nom, le sujet, le mode lent, l'indicateur NSFW |
-| `discord_move_channel`                | Déplacer un salon dans une catégorie ou l'en sortir        |
-| `discord_clone_channel`               | Cloner un salon avec ses permissions                       |
-| `discord_set_channel_position`        | Définir la position d'affichage dans une catégorie         |
-| `discord_follow_announcement_channel` | Suivre un salon d'annonces                                 |
+| Outil                                 | Description                                                                          |
+| ------------------------------------- | ------------------------------------------------------------------------------------ |
+| `discord_create_channel`              | Créer un salon textuel, un salon vocal ou une catégorie                              |
+| `discord_delete_channel`              | Supprimer un salon                                                                   |
+| `discord_edit_channel`                | Modifier le nom, le sujet, le mode lent, l'indicateur NSFW, la limite d'utilisateurs |
+| `discord_move_channel`                | Déplacer un salon dans une catégorie ou l'en sortir                                  |
+| `discord_clone_channel`               | Cloner un salon avec ses permissions                                                 |
+| `discord_set_channel_position`        | Définir la position d'affichage dans une catégorie                                   |
+| `discord_follow_announcement_channel` | Suivre un salon d'annonces                                                           |
 
 </details>
 

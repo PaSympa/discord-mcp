@@ -1,5 +1,6 @@
 import { test, mock, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { Collection } from "discord.js";
 import { discord } from "../src/client.js";
 import messages from "../src/tools/messages.js";
 
@@ -10,7 +11,10 @@ const MESSAGE = "555555555555555555";
 afterEach(() => mock.restoreAll());
 
 /** Stubs the channel lookup so the message fetch returns the given attachments. */
-function stubMessageWith(attachments: Map<string, unknown>): Record<string, unknown>[] {
+function stubMessageWith(
+  attachments: Collection<string, unknown>,
+  messageSnapshots = new Collection<string, unknown>(),
+): Record<string, unknown>[] {
   const calls: Record<string, unknown>[] = [];
   const channel = {
     name: "chan",
@@ -20,7 +24,7 @@ function stubMessageWith(attachments: Map<string, unknown>): Record<string, unkn
     messages: {
       fetch: async (options: Record<string, unknown>) => {
         calls.push(options);
-        return { id: MESSAGE, attachments };
+        return { id: MESSAGE, attachments, messageSnapshots };
       },
     },
   };
@@ -44,7 +48,7 @@ test("get_message_attachments advertises both ids as required and is read-only",
 });
 
 test("get_message_attachments maps every attachment field including nullable ones", async () => {
-  const attachments = new Map([
+  const attachments = new Collection<string, unknown>([
     [
       "777777777777777777",
       {
@@ -106,6 +110,7 @@ test("get_message_attachments maps every attachment field including nullable one
   const result = await getAttachments()({ channel_id: CHANNEL, message_id: MESSAGE });
   assert.equal(calls[0].message, MESSAGE, "the requested message must be the one fetched");
   assert.equal(calls[0].cache, false, "the fetched message must not be stored in the cache");
+  assert.equal(calls[0].force, true, "a cached message can hold another forward's files");
   const structured = result.structuredContent as { attachments: Record<string, unknown>[] };
   assert.equal(structured.attachments.length, 3);
   assert.deepEqual(structured.attachments[0], {
@@ -133,8 +138,40 @@ test("get_message_attachments maps every attachment field including nullable one
 });
 
 test("get_message_attachments returns an empty list for a message with no attachments", async () => {
-  stubMessageWith(new Map());
+  stubMessageWith(new Collection());
   const result = await getAttachments()({ channel_id: CHANNEL, message_id: MESSAGE });
   assert.deepEqual(result.structuredContent, { attachments: [] });
   assert.ok(!result.isError);
+});
+
+test("get_message_attachments lists the files of a forwarded message, marked forwarded", async () => {
+  const file = (id: string) => ({
+    id,
+    name: `${id}.txt`,
+    contentType: "text/plain",
+    size: 1,
+    url: "https://cdn.discordapp.com/a",
+    proxyURL: "https://media.discordapp.net/a",
+    width: null,
+    height: null,
+    description: null,
+    title: null,
+    duration: null,
+    waveform: null,
+    spoiler: false,
+  });
+  stubMessageWith(
+    new Collection([["own", file("own")]]),
+    new Collection([["1", { attachments: new Collection([["original", file("original")]]) }]]),
+  );
+  const result = await getAttachments()({ channel_id: CHANNEL, message_id: MESSAGE });
+  const { attachments } = result.structuredContent as { attachments: Record<string, unknown>[] };
+  assert.deepEqual(
+    attachments.map((a) => [a.id, a.forwarded]),
+    [
+      ["own", undefined],
+      ["original", true],
+    ],
+  );
+  assert.ok(!("forwarded" in attachments[0]), "a message's own file is not marked");
 });

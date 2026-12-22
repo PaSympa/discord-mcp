@@ -9,8 +9,16 @@ import {
   type GuildChannel,
 } from "discord.js";
 import { z } from "zod";
-import { discord, isGuildAllowed, isObfuscated, splitObfuscated } from "../client.js";
-import { defineTool, defineModule, guildId, structured } from "./define.js";
+import { TEXT_TYPES, VOICE_TYPES, hasSetting } from "../channelTypes.js";
+import {
+  assertAllowedGuild,
+  discord,
+  fetchChannelChecked,
+  isGuildAllowed,
+  isObfuscated,
+  splitObfuscated,
+} from "../client.js";
+import { defineTool, defineModule, guildId, snowflake, structured } from "./define.js";
 
 const guildSummary = z.object({
   id: z.string(),
@@ -81,6 +89,30 @@ async function fetchUnknownTypeChannels(guild: Guild): Promise<UnknownTypeChanne
     .sort((a, b) => a.position - b.position || Number(BigInt(a.id) - BigInt(b.id)));
 }
 
+/** What get_channel_info reads in Discord's raw channel object. */
+interface RawChannel {
+  id: string;
+  name?: string | null;
+  type: ChannelType;
+  guild_id?: string;
+  flags?: number;
+  parent_id?: string | null;
+  topic?: string | null;
+  nsfw?: boolean;
+  rate_limit_per_user?: number;
+  user_limit?: number;
+  bitrate?: number;
+  default_auto_archive_duration?: number;
+  thread_metadata?: { archived: boolean; locked?: boolean };
+}
+
+function assertCanSee(channel: { id: string } & Parameters<typeof isObfuscated>[0]): void {
+  if (isObfuscated(channel))
+    throw new Error(
+      `The bot cannot view channel ${channel.id}. Discord hides its name and settings from the bot. Grant the bot View Channel on this channel, then retry.`,
+    );
+}
+
 /** Tool definitions for server/guild discovery and channel navigation. */
 const tools = [
   defineTool({
@@ -145,7 +177,7 @@ const tools = [
   defineTool({
     name: "discord_list_channels",
     description:
-      'List all channels in a server, grouped by their parent category and ordered by position. Returns a JSON object keyed by category name. Channels that Discord hides from the bot behind the placeholder name ___hidden___ are left out, and discord_find_channel_by_name reports how many; a visible channel whose category is hidden is listed under "Hidden parent". Read-only. Use discord_find_channel_by_name to locate a specific channel. Use discord_get_forum_channels for forums only.',
+      'List all channels in a server, grouped by their parent category and ordered by position. Returns a JSON object keyed by category name; categories that share a name are keyed "Name (id)". Channels that Discord hides from the bot behind the placeholder name ___hidden___ are left out, and discord_find_channel_by_name reports how many; a visible channel whose category is hidden is listed under "Hidden parent". Read-only. Use discord_find_channel_by_name to locate a specific channel, or discord_get_channel_info for the topic, slowmode and other settings of one channel. Use discord_get_forum_channels for forums only.',
     annotations: { title: "List channels", readOnlyHint: true, openWorldHint: true },
     schema: z.object({
       guild_id: guildId,
@@ -226,6 +258,88 @@ const tools = [
         hiddenChannels,
         ...(hiddenChannels > 0 && {
           note: `${hiddenChannels} channel(s) are hidden from the bot and left out of matches, so a channel missing here may still exist. Grant the bot View Channel on it to find it.`,
+        }),
+      });
+    },
+  }),
+  defineTool({
+    name: "discord_get_channel_info",
+    description:
+      "Get the current settings of one channel, category or thread. Read-only. Returns its name and type, its category and position (for a thread, its parent channel and its archived and locked state), then those its type has among topic, slowmode, NSFW flag, user limit, bitrate and default archive duration. Call it before discord_edit_channel, which overwrites these settings, to be able to set them back. Requires the View Channel permission. Use discord_list_channels to see every channel of a server, or discord_get_channel_permissions for the permission overwrites.",
+    annotations: { title: "Get channel info", readOnlyHint: true, openWorldHint: true },
+    schema: z.object({
+      channel_id: snowflake.describe("ID (snowflake) of the channel, category or thread."),
+    }),
+    outputSchema: channelSummary.extend({
+      category_id: z.string().nullable().optional(),
+      category_name: z.string().optional().describe("Left out when the bot cannot view it."),
+      parent_id: z.string().optional().describe("The channel a thread belongs to."),
+      parent_name: z.string().optional(),
+      position: z
+        .number()
+        .int()
+        .optional()
+        .describe(
+          "Zero-based, among the channels of its kind in its category, as discord_set_channel_position takes it.",
+        ),
+      topic: z.string().nullable().optional(),
+      slowmode: z.number().int().optional().describe("Seconds, 0 when off."),
+      nsfw: z.boolean().optional(),
+      user_limit: z.number().int().optional().describe("0 when there is no limit."),
+      bitrate: z.number().int().optional().describe("Bits per second."),
+      default_auto_archive_duration: z
+        .number()
+        .int()
+        .nullable()
+        .optional()
+        .describe("Minutes before a new thread is archived, null when the channel sets none."),
+      archived: z.boolean().optional(),
+      locked: z.boolean().optional(),
+    }),
+    handle: async ({ channel_id }) => {
+      // Null for a type discord.js does not know: the raw channel then carries the checks.
+      const known = await fetchChannelChecked(channel_id);
+      if (known && !known.isDMBased()) assertCanSee(known);
+      // Raw: discord.js keeps the last value of a field Discord leaves out once it is unset.
+      const raw = (await discord.rest.get(Routes.channel(channel_id))) as RawChannel;
+      if (!raw.guild_id) throw new Error(`Channel ${channel_id} is a DM, not a server channel.`);
+      assertAllowedGuild(raw.guild_id);
+      assertCanSee({
+        ...raw,
+        name: raw.name ?? "",
+        flags: new ChannelFlagsBitField(raw.flags ?? 0),
+      });
+      const { type, thread_metadata: thread } = raw;
+      const channels = discord.guilds.cache.get(raw.guild_id)?.channels.cache;
+      const parent = raw.parent_id && channels?.get(raw.parent_id);
+      const parentName = parent && !isObfuscated(parent) ? parent.name : undefined;
+      return structured({
+        id: raw.id,
+        name: raw.name ?? "",
+        type: ChannelType[type] ?? `Unknown(${type})`,
+        ...(thread
+          ? {
+              parent_id: raw.parent_id ?? undefined,
+              parent_name: parentName,
+              archived: thread.archived,
+              locked: thread.locked ?? false,
+            }
+          : {
+              ...(type !== ChannelType.GuildCategory && {
+                category_id: raw.parent_id ?? null,
+                category_name: parentName,
+              }),
+              position: (known as GuildChannel | null)?.position,
+            }),
+        ...(hasSetting(type, "topic") && { topic: raw.topic || null }),
+        ...((thread || hasSetting(type, "slowmode")) && {
+          slowmode: raw.rate_limit_per_user ?? 0,
+        }),
+        ...(hasSetting(type, "nsfw") && { nsfw: raw.nsfw ?? false }),
+        ...(hasSetting(type, "user_limit") && { user_limit: raw.user_limit ?? 0 }),
+        ...(VOICE_TYPES.includes(type) && { bitrate: raw.bitrate }),
+        ...(TEXT_TYPES.includes(type) && {
+          default_auto_archive_duration: raw.default_auto_archive_duration ?? null,
         }),
       });
     },

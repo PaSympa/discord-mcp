@@ -8,6 +8,7 @@ import {
   allowListActive,
   assertDmRecipientAllowed,
 } from "../client.js";
+import { TEXT_TYPES, VOICE_TYPES, hasSetting, type ChannelSetting } from "../channelTypes.js";
 import {
   defineTool,
   defineModule,
@@ -20,15 +21,15 @@ import {
   textUpTo,
 } from "./define.js";
 
-const SORT_GROUPS: ChannelType[][] = [
-  [
-    ChannelType.GuildText,
-    ChannelType.GuildAnnouncement,
-    ChannelType.GuildForum,
-    ChannelType.GuildMedia,
-  ],
-  [ChannelType.GuildVoice, ChannelType.GuildStageVoice],
-];
+const SORT_GROUPS = [TEXT_TYPES, VOICE_TYPES];
+
+/** The discord.js edit option behind each setting. */
+const EDIT_OPTIONS: Record<ChannelSetting, string> = {
+  topic: "topic",
+  slowmode: "rateLimitPerUser",
+  nsfw: "nsfw",
+  user_limit: "userLimit",
+};
 
 /**
  * How many channels setPosition orders this one among, grouped as discord.js groups them:
@@ -146,7 +147,7 @@ const tools = [
   defineTool({
     name: "discord_edit_channel",
     description:
-      "Update a channel's name, topic, slowmode, or NSFW flag. Only provided fields change. This tool sends topic and slowmode for plain text channels only; on every other type, announcement channels included, it ignores them without an error. Requires the Manage Channels permission. Returns a confirmation.",
+      "Update a channel's name, topic, slowmode, NSFW flag, or user limit. Only provided fields change, and each one replaces the old value: read it first with discord_get_channel_info to be able to set it back. Text, announcement, forum and media channels take topic, slowmode and NSFW; voice and stage channels take slowmode, NSFW and user limit; a category takes only the name. A field the channel's type does not take is not sent, and the reply names it. Requires the Manage Channels permission. Use discord_move_channel to change its category, or discord_set_channel_position to reorder it. Returns a confirmation.",
     annotations: {
       title: "Edit channel",
       readOnlyHint: false,
@@ -157,57 +158,55 @@ const tools = [
     schema: z.object({
       channel_id: snowflake.describe("ID (snowflake) of the channel to edit."),
       name: textUpTo(100).optional().describe("New channel name (max 100 characters)."),
-      topic: z
-        .string()
-        .optional()
-        .describe("New topic/description (text channels only, not announcement)."),
-      slowmode: intIn(0, 21600)
+      topic: textUpTo(4096)
         .optional()
         .describe(
-          "Per-user message cooldown in seconds, 0–21600. 0 disables slowmode (text channels only, not announcement).",
+          "New topic/description (max 4096 characters on a forum or media channel, 1024 on a text or announcement one). An empty string removes it.",
         ),
+      slowmode: intIn(0, 21600)
+        .optional()
+        .describe("Per-user message cooldown in seconds, 0–21600. 0 disables slowmode."),
       nsfw: z
         .boolean()
         .optional()
         .describe("Mark (true) or unmark (false) the channel as age-restricted (NSFW)."),
+      user_limit: intIn(0, 10000)
+        .optional()
+        .describe(
+          "How many users can connect at once: 0–99 on a voice channel, 0–10000 on a stage channel. 0 removes the limit.",
+        ),
     }),
-    handle: async ({ channel_id, name, topic, slowmode, nsfw }) => {
+    handle: async ({ channel_id, name, ...settings }) => {
       const channel = await getGuildChannel(channel_id);
-      const plainText = channel.type === ChannelType.GuildText;
       const editOptions: Record<string, unknown> = {};
       const ignored: string[] = [];
       if (name !== undefined) editOptions.name = name;
-      if (topic !== undefined) {
-        if (plainText) editOptions.topic = topic;
-        else ignored.push("topic");
+      for (const setting of Object.keys(EDIT_OPTIONS) as ChannelSetting[]) {
+        if (settings[setting] === undefined) continue;
+        if (hasSetting(channel.type, setting))
+          editOptions[EDIT_OPTIONS[setting]] = settings[setting];
+        else ignored.push(setting);
       }
-      if (slowmode !== undefined) {
-        if (plainText) editOptions.rateLimitPerUser = slowmode;
-        else ignored.push("slowmode");
-      }
-      if (nsfw !== undefined) editOptions.nsfw = nsfw;
-      const fields = ignored.join(" and ");
+      const refused = `a ${ChannelType[channel.type]} channel does not take ${new Intl.ListFormat("en").format(ignored)}`;
       if (Object.keys(editOptions).length === 0) {
         const why = ignored.length
-          ? `this tool sends ${fields} to plain text channels only, so nothing was sent to Discord`
+          ? `${refused}, so nothing was sent to Discord`
           : "the call gave no field to change";
         return {
           content: [{ type: "text", text: `✅ Channel #${channel.name} unchanged: ${why}.` }],
         };
       }
       await channel.edit(editOptions);
-      const without = ignored.length
-        ? `, without ${fields}: this tool sends ${ignored.length === 1 ? "it" : "them"} to plain text channels only`
-        : "";
+      const note = ignored.length ? `, but ${refused}` : "";
       return {
-        content: [{ type: "text", text: `✅ Channel #${channel.name} updated${without}.` }],
+        content: [{ type: "text", text: `✅ Channel #${channel.name} updated${note}.` }],
       };
     },
   }),
   defineTool({
     name: "discord_move_channel",
     description:
-      "Move a channel into a category, or remove it from its category when category_id is omitted. Requires the Manage Channels permission. Use discord_set_channel_position to reorder within a category. Returns a confirmation.",
+      "Move a channel into a category, or remove it from its category when category_id is omitted. Requires the Manage Channels permission. Use discord_set_channel_position to reorder within a category, or discord_edit_channel to rename it or change its topic. Returns a confirmation.",
     annotations: {
       title: "Move channel",
       readOnlyHint: false,
@@ -259,7 +258,7 @@ const tools = [
   defineTool({
     name: "discord_set_channel_position",
     description:
-      "Set a channel's display order among the channels of its kind in its category. Text, announcement, forum and media channels sort together, voice and stage channels together, and categories among categories. A position equal to or above the number of channels in that group leaves the order unchanged. Use discord_move_channel to change which category it belongs to. Requires the Manage Channels permission. Returns a confirmation.",
+      "Set a channel's display order among the channels of its kind in its category. Text, announcement, forum and media channels sort together, voice and stage channels together, and categories among categories. A position equal to or above the number of channels in that group leaves the order unchanged. Use discord_move_channel to change which category it belongs to, or discord_edit_channel to rename it or change its topic. Requires the Manage Channels permission. Returns a confirmation.",
     annotations: {
       title: "Set channel position",
       readOnlyHint: false,

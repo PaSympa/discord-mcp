@@ -22,7 +22,7 @@
 
 - `discord_edit_channel` sends `topic` to announcement, forum and media channels too, and `slowmode` to those and to voice and stage channels. It used to send both to plain text channels only and leave the others unchanged. A field the channel's type does not take is still not sent, and the reply names the field and the type. That now covers `nsfw` on a category, which Discord ignores while the tool said the category was updated. `topic` is limited to 4096 characters before the call, and Discord refuses more than 1024 on a text or announcement channel
 
-## [2.8.0] - 2026-12-21
+## [2.8.0] - 2026-12-22
 
 ### Added
 
